@@ -19,7 +19,8 @@ registry entry, routes, pages, and permissions; it is not a domain engine.
   framework-free, and every user-facing string lives under
   `engines/billing/config/locales` (FE-01, OOP-04, CT-08).
 
-The module will own invoices but has no page, controller, gateway, or upstream
-call yet. Its navigation entry resolves when the first index page adds the
-module's `root` route (GEN-02); until then ARCH-06 keeps the entry out of the
-rendered navigation.
+The module's first page is the read-only invoice list at `/billing` (also
+`/billing/invoices`). It reads `GET /invoices` through
+`RafeloTrials::Billing::InvoicesGateway` and is gated by
+`billing:invoice:read`. The module's `root` route is what makes its navigation
+entry resolve (GEN-02, ARCH-06).
