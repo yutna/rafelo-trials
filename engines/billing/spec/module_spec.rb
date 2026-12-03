@@ -20,10 +20,10 @@ RSpec.describe "Billing module" do
     expect(I18n.t("billing.nav.title", locale: :th)).to eq("การเรียกเก็บเงิน")
   end
 
-  it "has no routes yet, so navigation waits for the first page" do
+  it "serves its first page from the module root" do
     entry = Rafelo::Core::Modules.fetch(:billing)
 
-    expect(RafeloTrials::Billing::Engine.routes.routes).to be_empty
-    expect(entry.root_route?).to be(false)
+    expect(RafeloTrials::Billing::Engine.routes.routes).not_to be_empty
+    expect(entry.root_route?).to be(true)
   end
 end
