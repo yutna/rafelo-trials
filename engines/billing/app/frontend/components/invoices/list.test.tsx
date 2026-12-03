@@ -29,7 +29,7 @@ describe("InvoicesList", () => {
               status: "Status",
               total: "Total",
               issued_on: "Issue date",
-              statuses: { draft: "Draft" },
+              statuses: { draft: "Draft", open: "Open", cancelled: "Cancelled" },
             },
           },
         },
@@ -56,6 +56,25 @@ describe("InvoicesList", () => {
     expect(screen.getByTestId("billing.invoices.index.list.cell.inv_1.issuedOn")).toHaveTextContent(
       "Nov 12, 2026",
     );
+  });
+
+  it("renders the statuses a new invoice can carry", () => {
+    render(
+      <InvoicesList
+        items={[
+          { ...invoice, id: "inv_open", status: "open" },
+          { ...invoice, id: "inv_cancelled", status: "cancelled" },
+        ]}
+        emptyLabel="No invoices yet."
+      />,
+    );
+
+    expect(
+      screen.getByTestId("billing.invoices.index.list.cell.inv_open.status"),
+    ).toHaveTextContent("Open");
+    expect(
+      screen.getByTestId("billing.invoices.index.list.cell.inv_cancelled.status"),
+    ).toHaveTextContent("Cancelled");
   });
 
   it("renders the translated empty state", () => {
