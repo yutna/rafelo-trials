@@ -8,6 +8,9 @@ const EN = {
   "menu.actions": "Actions",
   "menu.edit": "Edit",
   "pagination.label": "Orders pages",
+  "status_badge.draft": "Draft",
+  "status_badge.paid": "Paid",
+  "status_badge.overdue": "Overdue",
   "chart.empty": "",
 } as const;
 
