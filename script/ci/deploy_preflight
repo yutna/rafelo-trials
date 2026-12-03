@@ -1,0 +1,522 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "optparse"
+require "pathname"
+require "yaml"
+require "dotenv"
+
+deploy = false
+root_argument = nil
+OptionParser.new do |parser|
+  parser.banner = "Usage: script/ci/deploy_preflight [--root DIR] [--deploy]"
+  parser.on("--root DIR") { |value| root_argument = value }
+  parser.on("--deploy") { deploy = true }
+end.parse!
+
+root_argument ||= ARGV[0]
+root = root_argument ? File.expand_path(root_argument) : File.expand_path("../..", __dir__)
+Dir.chdir(root)
+
+errors = []
+def fail_with(errors, message)
+  errors << message
+end
+
+def read_yaml(errors, path)
+  unless File.file?(path)
+    errors << "#{path} is missing"
+    return {}
+  end
+
+  value = YAML.safe_load_file(path, aliases: true)
+  unless value.is_a?(Hash)
+    errors << "#{path} is not a mapping"
+    return {}
+  end
+
+  value
+rescue Psych::SyntaxError => error
+  errors << "#{path} is not valid YAML: #{error.message}"
+  {}
+end
+
+def server_hosts(role, errors, name)
+  case role
+  when Array
+    role
+  when Hash
+    hosts = role["hosts"]
+    return hosts if hosts.is_a?(Array)
+
+    errors << "#{name} must list hosts as an array"
+    []
+  else
+    errors << "#{name} must be a list of hosts or a hash with hosts"
+    []
+  end
+end
+
+def effective_user(dockerfile)
+  stages = dockerfile.split(/^FROM\s+/i)
+  return nil if stages.length < 2
+
+  stage = stages.last
+  args = {}
+  stage.scan(/^ARG\s+([A-Za-z_][A-Za-z0-9_]*)(?:=(\S+))?/) do |name, value|
+    args[name] = value if value
+  end
+  users = stage.scan(/^USER\s+(.+)$/).flatten.map(&:strip)
+  return nil if users.empty?
+
+  user = users.last
+  user = user.gsub(/\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}|\$([A-Za-z_][A-Za-z0-9_]*)/) do
+    name = Regexp.last_match(1) || Regexp.last_match(3)
+    args[name] || Regexp.last_match(2) || ""
+  end
+  user
+end
+
+def root_user?(user)
+  return true if user.nil? || user.empty? || user.include?("$")
+
+  user.split(":").first.to_s.downcase.match?(/\A(?:root|0+)\z/)
+end
+
+def flatten_paths(value, prefix = [])
+  return [] unless value.is_a?(Hash)
+
+  value.flat_map do |key, child|
+    path = prefix + [ key.to_s ]
+    child.is_a?(Hash) ? flatten_paths(child, path) : [ path.join(".") ]
+  end
+end
+
+def flatten_values(value, prefix = [], into = {})
+  return into unless value.is_a?(Hash)
+
+  value.each do |key, child|
+    path = prefix + [ key.to_s ]
+    if child.is_a?(Hash)
+      flatten_values(child, path, into)
+    else
+      into[path.join(".")] = child
+    end
+  end
+  into
+end
+
+tracked = IO.popen(%w[git ls-files], err: File::NULL, &:read)
+abort "deploy_preflight: git ls-files failed" unless $?.success?
+tracked_paths = tracked.lines(chomp: true)
+
+# Kamal parses every secrets source with Dotenv (kamal/secrets.rb), so use the
+# gem's own parser, with its substitutions disabled. Quotes, comments, `export`,
+# CR/CRLF, and the malformed-line behaviour then match Kamal exactly, while no
+# `$VAR` or `$(...)` is evaluated: a documented command substitution never
+# runs and no secret leaves the file. An overridden line still runs during the
+# deploy, so the leak check below reads every assignment, not only the winner.
+class SecretsParser < Dotenv::Parser
+  def self.substitutions
+    []
+  end
+end
+
+def parse_secrets(path, errors)
+  SecretsParser.new(File.read(path), overwrite: true).call
+rescue Dotenv::FormatError
+  # Never interpolate the gem's message: it contains the offending line, and a
+  # comment on that line can hold a secret (SEC-07, OPS-01).
+  errors << "#{path} is not a valid secrets file: a bare export line needs an assignment of the same key"
+  nil
+end
+
+# The example is documentation, not a deploy input: Kamal never reads it, so a
+# bare `export KEY` documentation line in it must not fail CI. It has to show
+# RAILS_MASTER_KEY with a non-empty value, and its key names are the accessory
+# fallback when no real source exists.
+def example_assignments(path)
+  File.read(path).gsub(/\r\n?/, "\n").scan(Dotenv::Parser::LINE)
+    .map { |_export, key, value| [ key, value ] }
+end
+
+def example_names_master_key?(path)
+  raw = example_assignments(path).reverse.find { |key, _value| key == "RAILS_MASTER_KEY" }&.last.to_s.strip
+  raw = raw[1..-2] if raw.length >= 2 && raw[0] == raw[-1] && [ '"', "'" ].include?(raw[0])
+  !raw.strip.empty?
+end
+
+def secret_leak?(path)
+  File.read(path).gsub(/\r\n?/, "\n").scan(Dotenv::Parser::LINE).any? do |_export, key, value|
+    key == "RAILS_MASTER_KEY" &&
+      value.to_s.match?(%r{config/(?:master\.key|credentials/production\.key)})
+  end
+end
+
+# Kamal resolves `secrets_path` with File, so `./.kamal/secrets`, a `..`
+# spelling, and a symlinked checkout name the same file. Normalize to the
+# physical path once and use the same value for the tracked-file checks, the
+# profile comparison, and the source paths. A path inside the repository
+# becomes repo-relative so it can match `git ls-files`.
+def normalized_path(value)
+  physical_root = Pathname.new(File.realpath(Dir.pwd))
+  path = Pathname.new(value.to_s)
+  expanded = path.absolute? ? path : physical_root.join(path)
+  resolved = begin
+    File.realpath(expanded.to_s)
+  rescue SystemCallError
+    begin
+      File.join(File.realpath(expanded.dirname.to_s), expanded.basename.to_s)
+    rescue SystemCallError
+      expanded.cleanpath.to_s
+    end
+  end
+  relative = Pathname.new(resolved).relative_path_from(physical_root)
+  relative.to_s.start_with?("..") ? resolved : relative.to_s
+rescue ArgumentError
+  value.to_s
+end
+
+# Kamal merges `config/deploy.<destination>.yml` over the file given with -c
+# (Kamal::Configuration.load_raw_config), and a profile without `secrets_path`
+# keeps the default. Resolve each profile on its own, then require one answer
+# so the preflight never applies one profile's path to the other.
+def deep_merge(base, overlay)
+  base.merge(overlay) do |_key, old, new|
+    old.is_a?(Hash) && new.is_a?(Hash) ? deep_merge(old, new) : new
+  end
+end
+
+def profile_config(path, destination, errors)
+  return {} unless File.file?(path)
+
+  begin
+    config = YAML.safe_load_file(path, aliases: true)
+  rescue Psych::SyntaxError
+    # read_yaml reports the base file's error; the overlay has no second reader.
+    return {}
+  end
+  return {} unless config.is_a?(Hash)
+
+  overlay_path = destination.empty? ? nil : path.sub(/\.yml\z/, ".#{destination}.yml")
+  return config unless overlay_path && File.file?(overlay_path)
+
+  begin
+    overlay = YAML.safe_load_file(overlay_path, aliases: true)
+  rescue Psych::Exception => error
+    errors << "#{overlay_path} is not valid YAML: #{error.message}"
+    return config
+  end
+  unless overlay.is_a?(Hash)
+    errors << "#{overlay_path} must be a mapping"
+    return config
+  end
+  deep_merge(config, overlay)
+end
+
+def profile_secrets_path(path, destination, errors)
+  value = profile_config(path, destination, errors)["secrets_path"]
+  value.is_a?(String) && !value.strip.empty? ? normalized_path(value) : ".kamal/secrets"
+end
+
+def deploy_secrets_path(errors, destination)
+  profiles = [ "config/deploy.yml", "config/deploy.multi.yml" ]
+    .select { |path| File.file?(path) }
+    .to_h { |path| [ path, profile_secrets_path(path, destination, errors) ] }
+  resolved = profiles.values.uniq
+  if resolved.length > 1
+    errors << "OPS-06/SEC-07: profiles must use one secrets_path; found #{profiles.map { |path, value| "#{path}=#{value}" }.join(", ")}"
+  end
+  resolved.empty? ? [ ".kamal/secrets" ] : resolved
+end
+
+destination = ENV["KAMAL_DESTINATION"].to_s.strip
+resolved_secrets_paths = deploy_secrets_path(errors, destination)
+secrets_path = resolved_secrets_paths.first || ".kamal/secrets"
+secrets_example = ".kamal/secrets.example"
+
+# A file under a resolved secrets_path is a secret, including a backup and a
+# destination sibling; only `<secrets_path>.example` is safe to track. The
+# default `.kamal/secrets*` convention stays rejected under a custom path too
+# (SEC-07).
+forbidden = tracked_paths.select do |path|
+  env_file = path.match?(%r{\A(?:\.env|.*/\.env)}) && path != ".env.ci.production"
+  kamal_secret = path.start_with?(".kamal/secrets") && path != ".kamal/secrets.example"
+  custom_secret = resolved_secrets_paths.any? { |prefix| path.start_with?(prefix) && path != "#{prefix}.example" }
+  master_key = path.start_with?("config/master.key")
+  credentials_key = path.match?(%r{\Aconfig/credentials/.*\.key}) &&
+    path != "config/credentials/dummy.key"
+  env_file || kamal_secret || custom_secret || master_key || credentials_key
+end
+fail_with(errors, "OPS-06/SEC-07: tracked secret files: #{forbidden.join(", ")}; remove them from git and rotate any exposed value") if forbidden.any?
+secret_paths = [
+  "#{secrets_path}-common",
+  destination.empty? ? secrets_path : "#{secrets_path}.#{destination}"
+]
+secret_sources = secret_paths.select { |path| File.file?(path) }
+# A tracked source is a secret even when it is deleted from the worktree.
+secret_paths.each do |path|
+  if tracked_paths.include?(path)
+    fail_with(errors, "OPS-06/SEC-07: #{path} must not be tracked; remove it from git and keep it in the deploy secret store")
+  end
+end
+secret_data = secret_sources.to_h { |path| [ path, parse_secrets(path, errors) ] }
+example_keys =
+  if File.file?(secrets_example) && (secrets_path == ".kamal/secrets" || secret_sources.empty?)
+    example_assignments(secrets_example).map(&:first)
+  else
+    []
+  end
+# Kamal merges the sources in order with overwrite: the last source that names
+# the key supplies the deployed value, so its value must be non-empty.
+effective_source = secret_sources.reverse.find { |path| secret_data[path]&.key?("RAILS_MASTER_KEY") }
+effective_value = effective_source ? secret_data[effective_source]["RAILS_MASTER_KEY"] : nil
+if secret_sources.any? && effective_value.to_s.strip.empty?
+  named = effective_source || secret_sources.last
+  fail_with(errors, "OPS-06/SEC-07: #{named} must name RAILS_MASTER_KEY with a non-empty value; Kamal reads the last source that names it")
+end
+if secrets_path == ".kamal/secrets" && !(File.file?(secrets_example) && example_names_master_key?(secrets_example))
+  fail_with(errors, "OPS-06/SEC-07: .kamal/secrets.example must name RAILS_MASTER_KEY")
+end
+if deploy && secret_sources.empty?
+  fail_with(errors, "OPS-06/SEC-07: a deploy needs #{secret_paths.join(' or ')}; Kamal reads the secret names from them")
+end
+if deploy && ENV["RAILS_MASTER_KEY"].to_s.strip.empty?
+  fail_with(errors, "OPS-06/SEC-07: RAILS_MASTER_KEY must be set for a deploy; Kamal passes the resolved value to this hook")
+end
+[ *secret_sources, secrets_example ].each do |path|
+  next unless File.file?(path)
+  next unless secret_leak?(path)
+
+  fail_with(errors, "#{path} must read RAILS_MASTER_KEY from the deploy environment or a password manager, never config/master.key or a production key")
+end
+
+hook = ".kamal/hooks/pre-deploy"
+unless File.file?(hook) && File.executable?(hook)
+  fail_with(errors, "#{hook} must exist and be executable")
+end
+
+# The template repository keeps the payload workflows under template/.github;
+# an adopted app gets them at .github/workflows.
+audit_workflow =
+  if File.directory?(File.join(root, "template"))
+    "template/.github/workflows/audits.yml"
+  else
+    ".github/workflows/audits.yml"
+  end
+fail_with(errors, "the daily advisory workflow is missing (#{audit_workflow})") unless File.file?(audit_workflow)
+if File.file?(audit_workflow) && !File.read(audit_workflow).match?(/^\s*schedule:/)
+  fail_with(errors, "the daily advisory workflow is not scheduled")
+end
+
+env_file = ".env.ci.production"
+unless File.file?(env_file)
+  fail_with(errors, "#{env_file} is missing")
+  env_keys = []
+else
+  env_keys = File.readlines(env_file, chomp: true)
+    .reject { |line| line.empty? || line.start_with?("#") }
+    .map { |line| line.split("=", 2).first }
+end
+
+profiles = {
+  "single-host" => "config/deploy.yml",
+  "multi-host" => "config/deploy.multi.yml"
+}
+deploys = profiles.to_h { |name, path| [ name, read_yaml(errors, path) ] }
+deploys.each do |name, deploy|
+  next if deploy.empty?
+
+  path = profiles.fetch(name)
+  if File.read(path).match?(/\bSECRET_KEY_BASE(?:_DUMMY)?\b/)
+    fail_with(errors, "#{name}: #{path} must not name SECRET_KEY_BASE or SECRET_KEY_BASE_DUMMY")
+  end
+
+  unless deploy.key?("service") && deploy.key?("image")
+    fail_with(errors, "#{name}: service and image are required")
+  end
+  unless deploy["deploy_timeout"].is_a?(Integer) && deploy["deploy_timeout"].positive?
+    fail_with(errors, "#{name}: deploy_timeout must be a positive integer")
+  end
+  if deploy["asset_path"] != "/rails/public/vite"
+    fail_with(errors, "#{name}: asset_path must be /rails/public/vite")
+  end
+  unless deploy.dig("proxy", "buffering", "max_request_body").to_i.positive?
+    fail_with(errors, "#{name}: proxy.buffering.max_request_body is missing")
+  end
+  secret = deploy.dig("env", "secret")
+  unless secret.is_a?(Array) && secret == [ "RAILS_MASTER_KEY" ]
+    fail_with(errors, "#{name}: env.secret must be the list [RAILS_MASTER_KEY]")
+  end
+  clear = deploy.dig("env", "clear")
+  unless clear.is_a?(Hash)
+    fail_with(errors, "#{name}: env.clear is missing")
+    clear = {}
+  end
+  missing = env_keys - clear.keys
+  fail_with(errors, "#{name}: env.clear is missing #{missing.join(", ")}") if missing.any?
+  if clear.key?("SOLID_QUEUE_IN_PUMA") && name == "multi-host"
+    fail_with(errors, "#{name}: SOLID_QUEUE_IN_PUMA must be absent when a job role runs")
+  end
+
+  servers = deploy["servers"]
+  unless servers.is_a?(Hash)
+    fail_with(errors, "#{name}: servers must be a hash of roles")
+    servers = {}
+  end
+  hosts = servers.sum { |role_name, role| server_hosts(role, errors, "#{name}: servers.#{role_name}").length }
+  if hosts > 1 && deploy.dig("boot", "limit") != 1
+    fail_with(errors, "#{name}: more than one host needs boot.limit: 1")
+  end
+  if name == "single-host" && hosts != 1
+    fail_with(errors, "#{name}: config/deploy.yml must list exactly one host")
+  end
+  if name == "multi-host" && hosts < 2
+    fail_with(errors, "#{name}: config/deploy.multi.yml must list more than one host")
+  end
+
+  storage = clear["ACTIVE_STORAGE_SERVICE"]
+  unless %w[local amazon].include?(storage)
+    fail_with(errors, "#{name}: ACTIVE_STORAGE_SERVICE must be local or amazon")
+  end
+  if name == "single-host"
+    fail_with(errors, "#{name}: ACTIVE_STORAGE_SERVICE must be local") unless storage == "local"
+    unless Array(deploy["volumes"]).any? { |volume| volume.to_s.include?("/rails/storage") }
+      fail_with(errors, "#{name}: Disk Active Storage needs the /rails/storage volume")
+    end
+  else
+    fail_with(errors, "#{name}: ACTIVE_STORAGE_SERVICE must be amazon") unless storage == "amazon"
+    fail_with(errors, "#{name}: managed Active Storage must not mount a host volume") if deploy.key?("volumes")
+    fail_with(errors, "#{name}: managed PostgreSQL must not use an accessory") if deploy.key?("accessories")
+    job = servers["job"]
+    unless job.is_a?(Hash) && job["cmd"] == "bin/jobs"
+      fail_with(errors, "#{name}: the job role must run bin/jobs")
+    end
+  end
+end
+
+single = deploys["single-host"]
+multi = deploys["multi-host"]
+unless single.empty? || multi.empty?
+  %w[service image deploy_timeout asset_path].each do |key|
+    fail_with(errors, "profiles use different #{key}") unless single[key] == multi[key]
+  end
+  unless single.dig("builder", "arch") == multi.dig("builder", "arch")
+    fail_with(errors, "profiles use different builder.arch")
+  end
+end
+
+# The Dev Container compose image is pinned by script/ci/pins; this check owns
+# config/deploy.yml and compares the deploy accessory's major with that image.
+postgres = single.dig("accessories", "db", "image")
+if postgres.nil?
+  fail_with(errors, "single-host: the PostgreSQL accessory is missing")
+elsif postgres !~ /\Apostgres:(\d+)\.\d+(?:\.\d+)?@sha256:[0-9a-f]{64}\z/
+  fail_with(errors, "single-host: the PostgreSQL accessory must be version and digest pinned")
+else
+  postgres_major = Regexp.last_match(1)
+  if File.file?(".devcontainer/compose.yaml")
+    devcontainer = File.read(".devcontainer/compose.yaml")
+    devcontainer_major = devcontainer[/image:\s+postgres:(\d+)\./, 1]
+    if devcontainer_major && devcontainer_major != postgres_major
+      fail_with(errors, "single-host: PostgreSQL major #{postgres_major} does not match the Dev Container major #{devcontainer_major}")
+    end
+  end
+end
+
+dockerfile = File.file?("Dockerfile") ? File.read("Dockerfile") : ""
+if dockerfile.empty?
+  fail_with(errors, "Dockerfile is missing")
+elsif root_user?(effective_user(dockerfile))
+  fail_with(errors, "the final image stage must run as a non-root user")
+end
+
+accessory_secrets = Array(single.dig("accessories", "db", "env", "secret"))
+available_secrets = if secret_sources.any?
+  secret_data.values.compact.flat_map(&:keys).uniq
+elsif File.file?(secrets_example)
+  example_keys
+else
+  []
+end
+missing = accessory_secrets - available_secrets
+fail_with(errors, "database accessory secrets are missing from the secrets sources: #{missing.join(", ")}") if missing.any?
+
+production_key_available = if deploy
+  ENV["RAILS_MASTER_KEY"].to_s.strip != ""
+else
+  ENV["RAILS_MASTER_KEY"].to_s.strip != "" || File.file?("config/credentials/production.key")
+end
+if production_key_available
+  production_credentials = "config/credentials/production.yml.enc"
+  if !File.file?(production_credentials)
+    fail_with(errors, "#{production_credentials} is missing while a production key is available")
+  elsif !File.file?("config/credentials/dummy.yml.enc") || !File.file?("config/credentials/dummy.key")
+    fail_with(errors, "the dummy credentials are missing")
+  else
+    begin
+      require "active_support"
+      require "active_support/encrypted_configuration"
+
+      production = ActiveSupport::EncryptedConfiguration.new(
+        config_path: production_credentials,
+        key_path: "config/credentials/production.key",
+        env_key: "RAILS_MASTER_KEY",
+        raise_if_missing_key: true
+      )
+      dummy = ActiveSupport::EncryptedConfiguration.new(
+        config_path: "config/credentials/dummy.yml.enc",
+        key_path: "config/credentials/dummy.key",
+        env_key: "RAFELO_DUMMY_CREDENTIALS_KEY",
+        raise_if_missing_key: true
+      )
+      production_paths = flatten_paths(production.config)
+      production_values = flatten_values(production.config)
+      dummy_paths = flatten_paths(dummy.config)
+      if production_paths.empty?
+        # A fresh template app has the key but no production secrets yet; CI
+        # may run the comparison, but a deploy must refuse it (BE-08, SEC-07).
+        if deploy
+          fail_with(errors, "production credentials are empty; fill config/credentials/production.yml.enc before deploying")
+        else
+          puts "deploy_preflight: production credentials are empty; path comparison skipped (not a deploy)"
+        end
+      else
+        if deploy
+          # A deploy must never run on the committed dummy secrets (BE-08,
+          # SEC-07): the dummy key and dummy values are public.
+          dummy_key = File.file?("config/credentials/dummy.key") ? File.read("config/credentials/dummy.key").strip : ""
+          if !dummy_key.empty? && ENV["RAILS_MASTER_KEY"].to_s.strip == dummy_key
+            fail_with(errors, "OPS-06/SEC-07: a deploy must not run on config/credentials/dummy.key; use the production key")
+          end
+          blank = production_values.select { |_path, value| value.nil? || value.to_s.strip.empty? }.keys
+          if blank.any?
+            fail_with(errors, "OPS-06/SEC-07: production credentials have blank values: #{blank.join(", ")}; fill them before deploying")
+          end
+          dummy_values = flatten_values(dummy.config)
+          reused = production_values.select { |path, value| dummy_values.key?(path) && dummy_values[path] == value }.keys
+          if reused.any?
+            fail_with(errors, "OPS-06/SEC-07: production credentials reuse the dummy values for: #{reused.join(", ")}; generate real values")
+          end
+        end
+        if production_paths.sort != dummy_paths.sort
+          missing = dummy_paths - production_paths
+          extra = production_paths - dummy_paths
+          fail_with(errors, "production credentials differ from dummy paths; missing=#{missing.join(", ")} extra=#{extra.join(", ")}")
+        end
+      end
+    rescue StandardError => error
+      fail_with(errors, "production credentials could not be read: #{error.message}")
+    end
+  end
+else
+  puts "deploy_preflight: production credentials comparison skipped (no production key in this environment)"
+end
+
+if errors.any?
+  errors.each { |error| warn "deploy_preflight: #{error}" }
+  warn "deploy_preflight: checked=#{tracked_paths.length} tracked_paths profiles=#{profiles.length} errors=#{errors.length}"
+  exit 1
+end
+
+puts "deploy_preflight: checked=#{tracked_paths.length} tracked_paths profiles=#{profiles.length}; secrets, storage, database, and image safe"

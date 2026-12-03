@@ -1,0 +1,258 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "open3"
+require "fileutils"
+require "tmpdir"
+
+require_relative "eslint/canary_cases"
+require_relative "eslint/support"
+
+root = File.expand_path("../..", __dir__)
+eslint = Rafelo::ESLint.binary(root)
+abort "eslint_canary: ESLint is not installed at #{eslint}; checked 0" unless File.executable?(eslint)
+
+FIXTURES = File.join(root, "spec", "enforcement", "fixtures", "eslint")
+
+# The examples are removable (GEN-08); the table falls back to kernel/app paths
+# the template always ships. script/ci/enforcement_canaries reads the same
+# table's rules, so no comment in this file can satisfy the meta-check (TS-07).
+cases = Rafelo::ESLintCanary.cases(root)
+legal_cases = Rafelo::ESLintCanary.legal_cases(root)
+print_config = Rafelo::ESLintCanary.print_config(root)
+
+missing_fixtures = (cases + legal_cases)
+                   .map { |test| File.join(FIXTURES, test[:fixture]) }
+                   .reject { |fixture| File.file?(fixture) }
+abort "eslint_canary: missing fixture #{missing_fixtures.first}; checked 0" if missing_fixtures.any?
+
+failures = 0
+checks = 0
+
+def batch(node, root, jobs)
+  output, error, status = Open3.capture3(
+    node, File.join(root, "script", "ci", "eslint", "lint_batch.mjs"),
+    stdin_data: JSON.generate(jobs), chdir: root
+  )
+  abort "eslint_canary: batch lint failed: #{error.lines.last}" unless status.success?
+
+  JSON.parse(output)
+rescue JSON::ParserError
+  abort "eslint_canary: batch lint returned invalid JSON"
+end
+
+node = ENV.fetch("NODE_BIN", "node")
+all = cases + legal_cases
+jobs = all.map do |test|
+  { name: test[:name], source: File.join(FIXTURES, test[:fixture]), path: test[:path] }
+end
+
+written = all.select { |test| test[:write] }.map do |test|
+  absolute = File.join(root, test[:path])
+  FileUtils.mkdir_p(File.dirname(absolute))
+  File.write(absolute, File.read(File.join(FIXTURES, test[:fixture])))
+  absolute
+end
+
+begin
+  results = batch(node, root, jobs)
+ensure
+  written.each { |absolute| FileUtils.rm_f(absolute) }
+end
+abort "eslint_canary: batch lint returned #{results.length} of #{jobs.length} results; checked 0" unless
+  results.length == jobs.length
+
+cases.each_with_index do |test, index|
+  checks += 1
+  messages = results[index]["messages"]
+  reported = messages.map { |message| message["ruleId"] }
+  if messages.none? { |message| message["severity"] == 2 }
+    failures += 1
+    warn "eslint_canary: #{test[:name]} reported no error; got #{reported.compact.uniq.join(', ')}"
+    next
+  end
+
+  missing = test[:rules] - reported.compact
+  if missing.any?
+    failures += 1
+    warn "eslint_canary: #{test[:name]} did not report #{missing.join(', ')}; got #{reported.compact.uniq.join(', ')}"
+  end
+  if test[:count] && messages.length != test[:count]
+    failures += 1
+    warn "eslint_canary: #{test[:name]} reported #{messages.length} times, expected #{test[:count]}"
+  end
+end
+
+offset = cases.length
+legal_cases.each_with_index do |test, index|
+  checks += 1
+  messages = results[offset + index]["messages"]
+  next if messages.empty?
+
+  failures += 1
+  reported = messages.map { |message| message["ruleId"] }.compact.uniq
+  warn "eslint_canary: legal #{test[:name]} failed: #{reported.join(', ')}"
+end
+
+def rule(config, name)
+  config.fetch("rules", {})[name]
+end
+
+def severity(config, name)
+  value = rule(config, name)
+  return 0 if value.nil?
+
+  value.is_a?(Array) ? value.first : value
+end
+
+def options(config, name)
+  value = rule(config, name)
+  value.is_a?(Array) ? value[1..] : []
+end
+
+def import_entries(config)
+  options(config, "no-restricted-imports").flat_map do |entry|
+    Array(entry["paths"]) + Array(entry["patterns"])
+  end
+end
+
+def import_named?(config, name)
+  import_entries(config).any? { |entry| entry["name"] == name }
+end
+
+def import_group?(config, group)
+  import_entries(config).any? { |entry| Array(entry["group"]).include?(group) }
+end
+
+def import_names(config, name)
+  import_entries(config).select { |entry| entry["name"] == name }
+                        .flat_map { |entry| Array(entry["importNames"]) + Array(entry["allowImportNames"]) }
+end
+
+def syntax_selectors(config)
+  options(config, "no-restricted-syntax").filter_map { |entry| entry["selector"] }
+end
+
+def selector?(config, fragment)
+  syntax_selectors(config).any? { |selector| selector.include?(fragment) }
+end
+
+print_config.each do |test|
+  checks += 1
+  output, error, status = Open3.capture3(eslint, "--print-config", test[:path], chdir: root)
+  unless status.success?
+    failures += 1
+    warn "eslint_canary: print-config failed for #{test[:path]}: #{error.lines.last}"
+    next
+  end
+
+  config = JSON.parse(output)
+  problems = []
+  imports = test[:imports] || {}
+  Array(imports[:names]).each { |name| problems << "missing import path #{name}" unless import_named?(config, name) }
+  Array(imports[:groups]).each { |group| problems << "missing import group #{group}" unless import_group?(config, group) }
+  Array(imports[:absent_names]).each { |name| problems << "unexpected import path #{name}" if import_named?(config, name) }
+  Array(imports[:absent_groups]).each { |group| problems << "unexpected import group #{group}" if import_group?(config, group) }
+  (test[:import_names] || {}).each do |name, names|
+    missing = names - import_names(config, name)
+    problems << "#{name} lacks importNames #{missing.join(', ')}" if missing.any?
+  end
+  case test[:properties]
+  when :on then problems << "no-restricted-properties is off" unless severity(config, "no-restricted-properties") == 2
+  when :off then problems << "no-restricted-properties is on" if severity(config, "no-restricted-properties") == 2
+  end
+  syntax = test[:syntax] || {}
+  Array(syntax[:include]).each { |fragment| problems << "missing selector #{fragment}" unless selector?(config, fragment) }
+  Array(syntax[:exclude]).each { |fragment| problems << "unexpected selector #{fragment}" if selector?(config, fragment) }
+  case test[:forbid_elements]
+  when :on then problems << "react/forbid-elements is off" unless severity(config, "react/forbid-elements") == 2
+  when :off then problems << "react/forbid-elements is on" if severity(config, "react/forbid-elements") == 2
+  end
+  case test[:jsx_no_literals]
+  when :on then problems << "react/jsx-no-literals is off" unless severity(config, "react/jsx-no-literals") == 2
+  when :off then problems << "react/jsx-no-literals is on" if severity(config, "react/jsx-no-literals") == 2
+  end
+  if test[:skip_rule] == :on && severity(config, "rafelo/skip-needs-issue") != 2
+    problems << "rafelo/skip-needs-issue is off"
+  end
+  case test[:url_rule]
+  when :on then problems << "rafelo/no-built-url is off" unless severity(config, "rafelo/no-built-url") == 2
+  when :off then problems << "rafelo/no-built-url is on" if severity(config, "rafelo/no-built-url") == 2
+  end
+  if test[:prefer_readonly] == :on && severity(config, "@typescript-eslint/prefer-readonly") != 2
+    problems << "@typescript-eslint/prefer-readonly is off"
+  end
+  next if problems.empty?
+
+  failures += 1
+  warn "eslint_canary: print-config for #{test[:path]}: #{problems.join('; ')}"
+end
+
+# The local plugin rules are enumerated from the config printed at real paths,
+# and every discovered rule needs a canary case: a case with a bad fixture, a
+# legal counterpart and the expected rule in `rules`.
+local_rules = Rafelo::ESLint.local_rule_names(root, print_config.map { |test| test[:path] }.uniq)
+if local_rules.empty?
+  failures += 1
+  warn "eslint_canary: the local plugin exports no rules"
+else
+  checks += local_rules.length
+  covered = cases.flat_map { |test| Array(test[:rules]) }.uniq
+  local_rules.each do |name|
+    next if covered.include?(name)
+
+    failures += 1
+    warn "eslint_canary: local rule #{name} has no case"
+  end
+end
+
+check_config_fixtures = File.join(FIXTURES, "check_config")
+[ [ "check_config legal", [], 0, nil, nil ],
+  [ "check_config project", [ "--root", File.join(check_config_fixtures, "project") ], 1, nil, nil ],
+  [ "check_config scoped engine", [ "--root", File.join(check_config_fixtures, "scoped") ], 1,
+    "engines/aaa/app/frontend/pages/one.tsx", nil ],
+  [ "check_config scoped test", [ "--root", File.join(check_config_fixtures, "scoped_test") ], 1,
+    "gamma.test.tsx", nil ],
+  [ "check_config ignored prefix", [ "--root", File.join(check_config_fixtures, "ignored_scope") ], 1,
+    "engines/aaa/zzz/z.tsx", nil ],
+  [ "check_config nested override", [ "--root", File.join(check_config_fixtures, "nested") ], 1,
+    "app/frontend/legacy/zzz.tsx", nil ],
+  [ "check_config config priority", [ "--root", File.join(check_config_fixtures, "priority") ], 1,
+    "a.ts", nil ],
+  [ "check_config missing config", [ "--root", File.join(check_config_fixtures, "missing_config") ], 1,
+    nil, "no ESLint configuration" ],
+  [ "check_config file under root",
+    [ "--root", File.join(check_config_fixtures, "nested"), "--file", "app/frontend/legacy/zzz.tsx" ], 1,
+    "app/frontend/legacy/zzz.tsx", nil ] ].each do |name, args, expected, mention, reason|
+  checks += 1
+  reason ||= "parserOptions.project"
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"), *args, chdir: root)
+  next if status.exitstatus == expected &&
+          (expected.zero? || output.include?(reason)) &&
+          (mention.nil? || output.include?(mention))
+
+  failures += 1
+  warn "eslint_canary: #{name} exited #{status.exitstatus}, expected #{expected}: #{output.lines.last}"
+end
+
+Dir.mktmpdir("rafelo-eslint-empty-") do |dir|
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, chdir: root)
+  next if status.exitstatus == 1 && output.include?("checked 0")
+
+  failures += 1
+  warn "eslint_canary: check_config empty root exited #{status.exitstatus}, expected 1 with checked 0: #{output.lines.last}"
+end
+
+if checks.zero?
+  warn "eslint_canary: checked 0 cases"
+  exit 1
+end
+if failures.positive?
+  warn "eslint_canary: checked #{checks} cases; failures=#{failures}"
+  exit 1
+end
+
+warn "eslint_canary: checked #{checks} cases; failures=0"

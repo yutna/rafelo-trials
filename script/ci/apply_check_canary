@@ -1,0 +1,321 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "open3"
+require "tmpdir"
+require "timeout"
+
+root = File.expand_path("../..", __dir__)
+script = File.join(root, "script", "ci", "apply_check")
+
+def run(script, root)
+  Open3.capture2e(script, "--root", root)
+end
+
+# A stuck guard must not outlive the canary; kill it on timeout.
+def run_with_timeout(script, root, seconds)
+  output = +""
+  Open3.popen2e(script, "--root", root) do |stdin, stdout, wait|
+    stdin.close
+    begin
+      Timeout.timeout(seconds) { output << stdout.read }
+    rescue Timeout::Error
+      Process.kill("TERM", wait.pid)
+      wait.value
+      return [ output, nil ]
+    end
+    [ output, wait.value ]
+  end
+end
+
+def git(dir, *args)
+  output, status = Open3.capture2e("git", "-C", dir, *args)
+  abort "apply_check_canary: git #{args.join(' ')} failed: #{output}" unless status.success?
+end
+
+failures = 0
+cases = 0
+
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("no CSS files found") && output.include?("checked 0")
+    failures += 1
+    warn "apply_check_canary: empty root: #{status.exitstatus}: #{output}"
+  end
+end
+
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  FileUtils.mkdir_p(File.join(dir, "engines", "design_system", "app", "frontend"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"), "body { margin: 0; }\n")
+  File.write(File.join(dir, "engines", "design_system", "app", "frontend", "theme.css"),
+             "/* @apply is allowed here */\n.button { @apply rounded; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.success? && output.include?("checked 2 CSS files")
+    failures += 1
+    warn "apply_check_canary: legal @apply: #{status.exitstatus}: #{output}"
+  end
+end
+
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"),
+             ".button { margin: 0; }\n/* use @apply here */\n.button { @apply rounded; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("app/frontend/styles/application.css:3") &&
+         !output.include?("app/frontend/styles/application.css:2:") &&
+         output.include?("apply-outside-design-system")
+    failures += 1
+    warn "apply_check_canary: comment and at-rule: #{status.exitstatus}: #{output}"
+  end
+end
+
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"),
+             "/* use @apply here */\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.success? && output.include?("checked 1 CSS files; findings=0")
+    failures += 1
+    warn "apply_check_canary: comment only: #{status.exitstatus}: #{output}"
+  end
+end
+
+# A `/*` inside an unquoted url() is data, not a comment: a real @apply after
+# it must still be reported (FE-06).
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"),
+             ".x { background: url(a/*b); }\n.y { @apply flex; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("app/frontend/styles/application.css:2") &&
+         !output.include?("app/frontend/styles/application.css:1:")
+    failures += 1
+    warn "apply_check_canary: url and at-rule: #{status.exitstatus}: #{output}"
+  end
+end
+
+# The same inside a quoted url().
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"),
+             ".x { background: url(\"a/*b\"); }\n.y { @apply flex; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("app/frontend/styles/application.css:2") &&
+         !output.include?("app/frontend/styles/application.css:1:")
+    failures += 1
+    warn "apply_check_canary: quoted url and at-rule: #{status.exitstatus}: #{output}"
+  end
+end
+
+# A CSS escape in the function name still decodes to url(): `u\72l(` is url(.
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"),
+             ".x { background: u\\72l(a/*b); }\n.y { @apply flex; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("app/frontend/styles/application.css:2") &&
+         !output.include?("app/frontend/styles/application.css:1:")
+    failures += 1
+    warn "apply_check_canary: escaped url and at-rule: #{status.exitstatus}: #{output}"
+  end
+end
+
+# One whitespace after a hex escape belongs to the escape; a space, a CRLF,
+# and a form feed (preprocessed to a newline by CSS) all terminate it, and the
+# name continues with `l`.
+[ [ "escaped url space", ".x { background: u\\72 l(a/*b); }\n.y { @apply flex; }\n", 2 ],
+  [ "escaped url CRLF", ".x { background: u\\72\r\nl(a/*b); }\r\n.y { @apply flex; }\r\n", 3 ],
+  [ "escaped url form feed", ".x { background: u\\" + "\f" + "rl(a/*b); }\n.y { @apply flex; }\n", 2 ] ].each do |name, css, line|
+  Dir.mktmpdir("rafelo-apply-") do |dir|
+    git(dir, "init", "-q")
+    FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+    File.binwrite(File.join(dir, "app", "frontend", "styles", "application.css"), css)
+    git(dir, "add", "-A")
+    cases += 1
+    output, status = run(script, dir)
+    expected = "app/frontend/styles/application.css:#{line}"
+    unless status.exitstatus == 1 && output.include?(expected)
+      failures += 1
+      warn "apply_check_canary: #{name}: #{status.exitstatus}: #{output}"
+    end
+  end
+end
+
+# url( is ASCII case-insensitive.
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"),
+             ".x { background: URL(a/*b); }\n.y { @apply flex; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("app/frontend/styles/application.css:2") &&
+         !output.include?("app/frontend/styles/application.css:1:")
+    failures += 1
+    warn "apply_check_canary: uppercase url and at-rule: #{status.exitstatus}: #{output}"
+  end
+end
+
+# `myurl(` is another function, but an unclosed /* is not a comment to
+# Tailwind, so a real @apply after it must still be reported.
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"),
+             ".x { background: myurl(a/*b); }\n.y { @apply flex; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("app/frontend/styles/application.css:2") &&
+         !output.include?("app/frontend/styles/application.css:1:")
+    failures += 1
+    warn "apply_check_canary: myurl unclosed comment: #{status.exitstatus}: #{output}"
+  end
+end
+
+# The same for a top-level /* with no closing */.
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"),
+             "/* unclosed\n.y { @apply flex; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("app/frontend/styles/application.css:2")
+    failures += 1
+    warn "apply_check_canary: top-level unclosed comment: #{status.exitstatus}: #{output}"
+  end
+end
+
+# `/*/` overlaps its own `*/`, so the opener cannot close and the rest is code.
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"),
+             ".x { background: myurl(a/*/b); }\n.y { @apply flex; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("app/frontend/styles/application.css:2")
+    failures += 1
+    warn "apply_check_canary: overlapping comment close: #{status.exitstatus}: #{output}"
+  end
+end
+
+# A top-level `/*/` is not a comment either.
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"),
+             "/*/\n.y { @apply flex; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("app/frontend/styles/application.css:2")
+    failures += 1
+    warn "apply_check_canary: top-level overlapping close: #{status.exitstatus}: #{output}"
+  end
+end
+
+# A /* inside a string is not a comment, so a later @apply is reported.
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.write(File.join(dir, "app", "frontend", "styles", "application.css"),
+             ".x { content: \"/*\"; }\n.y { @apply flex; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("app/frontend/styles/application.css:2") &&
+         !output.include?("app/frontend/styles/application.css:1:")
+    failures += 1
+    warn "apply_check_canary: string then at-rule: #{status.exitstatus}: #{output}"
+  end
+end
+
+# CRLF keeps the line number of the real @apply.
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  File.binwrite(File.join(dir, "app", "frontend", "styles", "application.css"),
+                ".x { background: url(a/*b); }\r\n.y { @apply flex; }\r\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run(script, dir)
+  unless status.exitstatus == 1 && output.include?("app/frontend/styles/application.css:2") &&
+         !output.include?("app/frontend/styles/application.css:1:")
+    failures += 1
+    warn "apply_check_canary: CRLF url and at-rule: #{status.exitstatus}: #{output}"
+  end
+end
+
+# A long escape-heavy identifier is one scan, not one scan per escape
+# (TS-07, lint performance).
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  escapes = 8_000
+  File.binwrite(File.join(dir, "app", "frontend", "styles", "application.css"),
+                ".\\61 " + "\\61 " * (escapes - 1) + "x { color: red; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run_with_timeout(script, dir, 30)
+  if status.nil?
+    failures += 1
+    warn "apply_check_canary: long identifier timed out"
+  elsif !status.success? || !output.include?("checked 1 CSS files; findings=0")
+    failures += 1
+    warn "apply_check_canary: long identifier: #{status.exitstatus}: #{output}"
+  end
+end
+
+# A long run of line continuations is one scan too: the identifier decodes to
+# nothing, so the "not a url prefix" early return never fires (TS-07).
+Dir.mktmpdir("rafelo-apply-") do |dir|
+  git(dir, "init", "-q")
+  FileUtils.mkdir_p(File.join(dir, "app", "frontend", "styles"))
+  continuations = 16_000
+  File.binwrite(File.join(dir, "app", "frontend", "styles", "application.css"),
+                "." + ("\\\n" * continuations) + "x { color: red; }\n")
+  git(dir, "add", "-A")
+  cases += 1
+  output, status = run_with_timeout(script, dir, 30)
+  if status.nil?
+    failures += 1
+    warn "apply_check_canary: line continuations timed out"
+  elsif !status.success? || !output.include?("checked 1 CSS files; findings=0")
+    failures += 1
+    warn "apply_check_canary: line continuations: #{status.exitstatus}: #{output}"
+  end
+end
+
+if failures.positive?
+  warn "apply_check_canary: checked #{cases} cases; failures=#{failures}"
+  exit 1
+end
+
+warn "apply_check_canary: checked #{cases} cases; failures=0"

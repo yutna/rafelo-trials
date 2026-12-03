@@ -1,0 +1,6 @@
+# Time-boxed npm audit exceptions (SEC-07, WF-06). The owner approves every
+# entry and its expiry; only the owner may add one. `script/ci/npm_audit` still
+# runs on every bin/ci and CI run, prints every active exception, rejects any
+# high advisory outside the list, and rejects an expired or incomplete entry.
+# A patched release, or a withdrawn advisory, ends its entry at once.
+exceptions: []
