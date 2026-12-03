@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# TS-07: the check-result cache runs on each changed input class and never
+# reuses a failure, at real paths, with the repository's own script.
+set -euo pipefail
+
+# The gate job exports CHECK_CACHE=off for schedule and manual runs so no
+# result is reused there; the canary sets the value per case, so an outer value
+# must not leak into the reuse cases (#1566).
+unset CHECK_CACHE
+
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+# The image resolves Ruby through a mise shim from the repository's mise.toml;
+# a case that runs from another directory needs the interpreter by path.
+ruby_bin="$(cd "$root" && ruby -e 'print RbConfig.ruby')"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+cases=0
+fail() {
+  echo "check_cache_canary: $1" >&2
+  exit 1
+}
+
+# One check whose command appends a line to the log, over one input file.
+probe="$work/probe"
+mkdir -p "$probe/config" "$probe/input"
+printf 'one\n' > "$probe/input/a.txt"
+printf '1.0.0\n' > "$probe/VERSION"
+log="$probe/runs.log"
+: > "$log"
+cat > "$probe/config/check_cache.yml" <<YAML
+checks:
+  probe:
+    command: printf 'run\n' >> '$log'
+    inputs:
+      - input/*.txt
+YAML
+run_probe() {
+  "$root/script/ci/check_cache" probe --root "$probe" --cache "$probe/cache" "$@"
+}
+
+# 1. An empty root fails.
+empty="$work/empty"
+mkdir -p "$empty"
+if "$root/script/ci/check_cache" probe --root "$empty" >/dev/null 2>&1; then
+  fail "an empty root passed"
+fi
+cases=$((cases + 1))
+
+# 2. An unknown check fails.
+if "$root/script/ci/check_cache" missing --root "$probe" >/dev/null 2>&1; then
+  fail "an unknown check passed"
+fi
+cases=$((cases + 1))
+
+# 3. The first run executes, the second reuses the pass.
+run_probe >/dev/null
+[ "$(wc -l < "$log")" -eq 1 ] || fail "the first run did not execute"
+output="$(run_probe 2>&1)"
+[[ "$output" == *"unchanged since a passing run"* ]] || fail "the second run did not reuse the pass"
+[ "$(wc -l < "$log")" -eq 1 ] || fail "the second run executed again"
+cases=$((cases + 1))
+
+# 4. A changed input runs the check again.
+printf 'two\n' > "$probe/input/a.txt"
+run_probe >/dev/null
+[ "$(wc -l < "$log")" -eq 2 ] || fail "a changed input did not run the check"
+cases=$((cases + 1))
+
+# 5. A changed input list (the config) runs the check again.
+cat > "$probe/config/check_cache.yml" <<YAML
+checks:
+  probe:
+    command: printf 'run\n' >> '$log'
+    inputs:
+      - input/*.txt
+      - VERSION
+YAML
+run_probe >/dev/null
+[ "$(wc -l < "$log")" -eq 3 ] || fail "a changed input list did not run the check"
+cases=$((cases + 1))
+
+# 6. A changed VERSION runs the check again.
+printf '1.0.1\n' > "$probe/VERSION"
+run_probe >/dev/null
+[ "$(wc -l < "$log")" -eq 4 ] || fail "a changed VERSION did not run the check"
+cases=$((cases + 1))
+
+# 7. A failing check is never cached.
+failure="$work/failure"
+mkdir -p "$failure/config" "$failure/input"
+printf 'one\n' > "$failure/input/a.txt"
+flog="$failure/runs.log"
+: > "$flog"
+cat > "$failure/config/check_cache.yml" <<YAML
+checks:
+  broken:
+    command: printf 'run\n' >> '$flog'; exit 1
+    inputs:
+      - input/*.txt
+YAML
+for _ in 1 2; do
+  if "$root/script/ci/check_cache" broken --root "$failure" --cache "$failure/cache" >/dev/null 2>&1; then
+    fail "a failing check passed"
+  fi
+done
+[ "$(wc -l < "$flog")" -eq 2 ] || fail "a failure was cached"
+cases=$((cases + 1))
+
+# 8. CHECK_CACHE=off ignores an existing pass.
+before="$(wc -l < "$log")"
+CHECK_CACHE=off run_probe >/dev/null
+[ "$(wc -l < "$log")" -eq $((before + 1)) ] || fail "CHECK_CACHE=off reused a pass"
+cases=$((cases + 1))
+
+# 9. A check whose inputs match no file fails instead of caching nothing.
+empty_match="$work/empty-match"
+mkdir -p "$empty_match/config"
+cat > "$empty_match/config/check_cache.yml" <<YAML
+checks:
+  nothing:
+    command: true
+    inputs:
+      - missing/*.txt
+YAML
+if "$root/script/ci/check_cache" nothing --root "$empty_match" >/dev/null 2>&1; then
+  fail "a check with no input files passed"
+fi
+cases=$((cases + 1))
+
+# 10. The repository's own config runs its errors check.
+if ! "$root/script/ci/check_cache" errors --root "$root" --cache "$work/real-cache" >/dev/null 2>&1; then
+  fail "the repository's own errors check failed"
+fi
+cases=$((cases + 1))
+
+# 10b. The command runs in --root, not in the caller's working directory.
+rooted="$work/rooted"
+mkdir -p "$rooted/config"
+printf 'input\n' > "$rooted/input.txt"
+cat > "$rooted/config/check_cache.yml" <<YAML
+checks:
+  rooted:
+    command: touch ran.txt
+    inputs:
+      - input.txt
+YAML
+rm -f "$rooted/ran.txt" "$work/ran.txt"
+if ! (cd "$work" && "$ruby_bin" "$root/script/ci/check_cache" rooted --root "$rooted" --cache "$rooted/cache" >/dev/null 2>&1); then
+  fail "the check with --root failed"
+fi
+[ -f "$rooted/ran.txt" ] || fail "the check did not run in its --root"
+[ ! -f "$work/ran.txt" ] || fail "the check ran in the caller's working directory"
+cases=$((cases + 1))
+
+# 11. A duplicate key in the config fails instead of silently last-winning.
+duplicate="$work/duplicate"
+mkdir -p "$duplicate/config" "$duplicate/input"
+printf 'one\n' > "$duplicate/input/a.txt"
+cat > "$duplicate/config/check_cache.yml" <<YAML
+checks:
+  probe:
+    command: true
+    inputs:
+      - input/*.txt
+  probe:
+    command: true
+    inputs:
+      - input/*.txt
+YAML
+if output="$("$root/script/ci/check_cache" probe --root "$duplicate" 2>&1)"; then
+  fail "a duplicate key passed"
+fi
+[[ "$output" == *"duplicate"* ]] || fail "a duplicate key did not name the key: $output"
+cases=$((cases + 1))
+
+# 12. The real config names the input classes the checks read: the npm script
+#     (package.json), the toolchain and runner pins, and the engine set.
+if ! ruby -ryaml -e '
+  checks = YAML.safe_load_file(ARGV[0])["checks"]
+  required = %w[package.json tsconfig.tooling.json .devcontainer/image_digest .ruby-version mise.toml engines/*/package.yml]
+  %w[errors i18n].each do |name|
+    missing = required - checks.fetch(name).fetch("inputs")
+    abort "#{name} is missing #{missing.join(", ")}" if missing.any?
+  end
+  graph = %w[package_todo.yml engines/*/package_todo.yml tsconfig.tooling.json] - checks.fetch("graph").fetch("inputs")
+  abort "graph is missing #{graph.join(", ")}" if graph.any?
+' "$root/config/check_cache.yml"; then
+  fail "the real config does not name every input class"
+fi
+cases=$((cases + 1))
+
+# 13. The canary isolates itself from an outer CHECK_CACHE=off, as the gate
+#     job sets on schedule and manual runs; a nested run proves it.
+if [ -z "${CHECK_CACHE_CANARY_NESTED:-}" ]; then
+  if ! CHECK_CACHE=off CHECK_CACHE_CANARY_NESTED=1 "$root/script/ci/check_cache_canary" >/dev/null 2>&1; then
+    fail "the canary failed under an outer CHECK_CACHE=off"
+  fi
+  cases=$((cases + 1))
+fi
+
+echo "check_cache_canary: checked $cases cases"

@@ -1,0 +1,168 @@
+require "rails_helper"
+
+RSpec.describe Rafelo::Core::Modules do
+  before { Rails.application.routes.routes }
+  after { described_class.reset! }
+
+  def stub_routes(app_route: nil, mounted: {})
+    extra = ActionDispatch::Routing::RouteSet.new
+    extra.draw do
+      get app_route, to: ->(_env) { [ 200, {}, [ "ok" ] ] } if app_route
+      mounted.each { |name, engine| mount engine => "/#{name}", as: name }
+    end
+    allow(Rails.application.routes).to receive(:routes).and_return(Rails.application.routes.routes.to_a + extra.routes.to_a)
+  end
+
+  # FE-17: the registry entry is the source of the icon name, and the icon map
+  # is the set of names the frontend component can render.
+  def icon_map
+    Rails.root.join("engines/design_system/app/frontend/icon.tsx").read.scan(/^  ([a-z_]+):/).flatten
+  end
+
+  def unknown_module_icons
+    described_class.all.filter_map { |entry| entry.nav[:icon] } - icon_map
+  end
+
+  it "registers a module with defaults" do
+    entry = described_class.register(key: :ledger, engine: ->(_env) { [ 200, {}, [ "ok" ] ] })
+
+    expect(entry.path).to eq("/ledger")
+    expect(entry.permission_prefixes).to eq([ "ledger" ])
+    expect(described_class.fetch(:ledger)).to eq(entry)
+  end
+
+  it "rejects a duplicate key" do
+    described_class.register(key: :ledger, engine: ->(_env) { [ 200, {}, [ "ok" ] ] })
+    described_class.register(key: :ledger, engine: ->(_env) { [ 200, {}, [ "ok" ] ] }, path: "/other")
+
+    expect { described_class.validate! }.to raise_error(ArgumentError, /duplicate module key/)
+  end
+
+  it "rejects a duplicate path" do
+    described_class.register(key: :ledger, engine: ->(_env) { [ 200, {}, [ "ok" ] ] })
+    described_class.register(key: :payments, engine: ->(_env) { [ 200, {}, [ "ok" ] ] }, path: "/ledger")
+
+    expect { described_class.validate! }.to raise_error(ArgumentError, /duplicate module path/)
+  end
+
+  it "rejects a reserved key or first path segment" do
+    expect { described_class.register(key: :core, engine: ->(_env) { [ 200, {}, [ "ok" ] ] }) }.to raise_error(ArgumentError, /reserved/)
+    expect { described_class.register(key: :auth, engine: ->(_env) { [ 200, {}, [ "ok" ] ] }) }.to raise_error(ArgumentError, /reserved/)
+    expect { described_class.register(key: :safe, engine: ->(_env) { [ 200, {}, [ "ok" ] ] }, path: "/core/extra") }.to raise_error(ArgumentError, /reserved/)
+    expect { described_class.register(key: :safe, engine: ->(_env) { [ 200, {}, [ "ok" ] ] }, path: "/sign_in/extra") }.to raise_error(ArgumentError, /reserved/)
+    expect { described_class.register(key: :safe, engine: ->(_env) { [ 200, {}, [ "ok" ] ] }, path: "/up/extra") }.to raise_error(ArgumentError, /reserved/)
+  end
+
+  it "rejects a locale-shaped key or path" do
+    expect { described_class.register(key: :en, engine: ->(_env) { [ 200, {}, [ "ok" ] ] }) }.to raise_error(ArgumentError, /reserved/)
+    expect { described_class.register(key: :safe, engine: ->(_env) { [ 200, {}, [ "ok" ] ] }, path: "/th") }.to raise_error(ArgumentError, /reserved/)
+  end
+
+  it "rejects a key or first segment added by the app routes" do
+    engine = ->(_env) { [ 200, {}, [ "ok" ] ] }
+    described_class.register(key: :reports, engine: engine)
+    stub_routes(app_route: "reports")
+
+    expect { described_class.validate_routes! }.to raise_error(ArgumentError, /key is reserved: reports/)
+  end
+
+  it "rejects a first path segment added by the app routes" do
+    engine = ->(_env) { [ 200, {}, [ "ok" ] ] }
+    described_class.register(key: :safe, engine: engine, path: "/reports/extra")
+    stub_routes(app_route: "reports")
+
+    expect { described_class.validate_routes! }.to raise_error(ArgumentError, /path is reserved: reports/)
+  end
+
+  it "accepts a module the app mounts under its route name" do
+    engine = ->(_env) { [ 200, {}, [ "ok" ] ] }
+    described_class.register(key: :ledger, engine: engine)
+    stub_routes(mounted: { ledger: engine })
+
+    expect { described_class.validate_routes! }.not_to raise_error
+  end
+
+  it "raises when a registered module is not mounted in the app's routes" do
+    engine = ->(_env) { [ 200, {}, [ "ok" ] ] }
+    described_class.register(key: :ledger, engine: engine)
+    stub_routes(app_route: "reports")
+
+    expect { described_class.validate_routes! }
+      .to raise_error(ArgumentError, /module ledger is not mounted/)
+  end
+
+  it "runs the reserved-route and mount checks from the after_routes_loaded hook" do
+    engine = ->(_env) { [ 200, {}, [ "ok" ] ] }
+    described_class.register(key: :ledger, engine: engine)
+    stub_routes(app_route: "reports")
+
+    expect { ActiveSupport.run_load_hooks(:after_routes_loaded, Rails.application) }
+      .to raise_error(ArgumentError, /module ledger is not mounted/)
+  end
+
+  it "boots the real modules mounted in the app's routes" do
+    expect { described_class.validate_routes! }.not_to raise_error
+  end
+
+  it "rejects a duplicate navigation order" do
+    described_class.register(key: :ledger, engine: ->(_env) { [ 200, {}, [ "ok" ] ] }, nav: { order: 10 })
+    described_class.register(key: :payments, engine: ->(_env) { [ 200, {}, [ "ok" ] ] }, path: "/payments", nav: { order: 10 })
+
+    expect { described_class.validate! }.to raise_error(ArgumentError, /navigation order/)
+  end
+
+  it "knows when an engine has a root route" do
+    with_root = Class.new do
+      def self.routes = Struct.new(:routes).new([ Struct.new(:name).new("root") ])
+    end
+    without_root = Class.new do
+      def self.routes = Struct.new(:routes).new([])
+    end
+
+    fake_route = Struct.new(:name, :path).new("ledger", Struct.new(:spec).new("/:locale/ledger(.:format)"))
+    expect(described_class.register(key: :ledger, engine: with_root).root_route?).to be(true)
+    expect(described_class.register(key: :payments, engine: without_root, path: "/payments").root_route?).to be(false)
+  end
+
+  it "rejects a permission key two modules both declare" do
+    Dir.mktmpdir("rafelo-module-a-") do |first|
+      Dir.mktmpdir("rafelo-module-b-") do |second|
+        [ first, second ].each do |root|
+          FileUtils.mkdir_p(File.join(root, "config"))
+          File.write(File.join(root, "config", "permissions.yml"), "billing:\n  invoice: [read]\n")
+        end
+        first_engine = Struct.new(:root).new(Pathname.new(first))
+        second_engine = Struct.new(:root).new(Pathname.new(second))
+
+        described_class.register(key: :ledger, engine: first_engine)
+        described_class.register(key: :payments, engine: second_engine, path: "/payments")
+
+        expect { described_class.validate! }.to raise_error(ArgumentError, /permission key billing:invoice:read/)
+      end
+    end
+  end
+
+  it "maps every module icon to a design-system icon name" do
+    expect(unknown_module_icons).to be_empty
+  end
+
+  it "sees an icon registered programmatically, not only a config file" do
+    described_class.register(
+      key: :ledger,
+      engine: ->(_env) { [ 200, {}, [ "ok" ] ] },
+      nav: { order: 30, label_key: "ledger.nav.title", icon: "unknown_icon" }
+    )
+
+    expect(unknown_module_icons).to contain_exactly("unknown_icon")
+  end
+
+  it "finds a module by its locale-prefixed first path segment" do
+    entry = described_class.register(key: :ledger, engine: ->(_env) { [ 200, {}, [ "ok" ] ] })
+
+    expect(described_class.for_path("/en/ledger/invoices/7?tab=1")).to eq(entry)
+    expect(described_class.for_path("/th/ledger")).to eq(entry)
+    expect(described_class.for_path("/ledger")).to eq(entry)
+    expect(described_class.for_path("/en/other/ledger")).to be_nil
+    expect(described_class.for_path("/en")).to be_nil
+  end
+end

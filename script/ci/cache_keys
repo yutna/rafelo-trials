@@ -1,0 +1,187 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Every actions/cache step in a workflow or a composite action must key on its
+# dependency lock and its tool configuration (TS-07, OPS-09): a key without the
+# lock can restore a cache built for different dependency versions, and a key
+# without hashFiles() can never be invalidated. The hash and the OS dimension
+# must be inside a ${{ }} expression; literal text is never evaluated. The
+# hashed argument's basename
+# must be the lock itself, so a backup such as Gemfile.lock.bak never replaces
+# it. A cache step also needs a path and an OS dimension (runner.os or
+# matrix.os, directly or through an env value at any level). A restore step
+# also needs restore keys that carry the key's hash; a save step has no
+# restore-keys input, so that requirement does not apply to it.
+
+require "optparse"
+require "yaml"
+
+root = Dir.pwd
+OptionParser.new do |parser|
+  parser.banner = "Usage: script/ci/cache_keys [--root DIR]"
+  parser.on("--root DIR") { |value| root = value }
+end.parse!
+
+root = File.expand_path(root)
+abort "cache_keys: root does not exist: #{root}" unless Dir.exist?(root)
+
+WORKFLOWS = [ ".github/workflows/*.{yml,yaml}", "template/.github/workflows/*.{yml,yaml}" ].freeze
+ACTIONS = [ ".github/actions/**/action.{yml,yaml}", "template/.github/actions/**/action.{yml,yaml}" ].freeze
+LOCKFILES = %w[Gemfile.lock package-lock.json].freeze
+
+files = WORKFLOWS.flat_map { |pattern| Dir[File.join(root, pattern)] }.sort
+actions = ACTIONS.flat_map { |pattern| Dir[File.join(root, pattern)] }.sort
+abort "cache_keys: no workflow under #{root}; checked 0" if files.empty?
+
+errors = []
+steps = 0
+
+# The env context merges the workflow, job, and step maps (the step wins).
+# Only the contents of ${{ }} expressions count; literal text never counts,
+# even when it comes from an env value. A key may reference env.NAME: the
+# referenced value's expressions count, its literal text does not. A lock
+# must be an argument of hashFiles(), not a literal beside it.
+class EnvContext
+  def initialize(workflow:, job:, step:)
+    @maps = [ step, job, workflow ]
+  end
+
+  def scan(template, seen = [])
+    expressions = []
+    template.to_s.split(/(\$\{\{.*?\}\})/m).each do |part|
+      match = part.match(/\A\$\{\{(.*)\}\}\z/m)
+      next if match.nil?
+
+      expression = match[1]
+      expressions << expression
+      expression.scan(/\benv\.([A-Za-z_][A-Za-z0-9_]*)/).flatten.uniq.each do |name|
+        next if seen.include?(name)
+
+        value = lookup(name)
+        next if value.nil?
+
+        expressions.concat(scan(value, seen + [ name ]))
+      end
+    end
+    expressions
+  end
+
+  def lookup(name)
+    @maps.each do |map|
+      next unless map.is_a?(Hash)
+      return map[name] if map.key?(name)
+    end
+    nil
+  end
+end
+
+check = lambda do |where, step, job_env, workflow_env, steps_by_id, all_steps, step_index|
+  unless step.is_a?(Hash) && step["uses"].to_s.start_with?("actions/cache")
+    next
+  end
+
+  save = step["uses"].to_s.start_with?("actions/cache/save")
+  steps += 1
+  with = step["with"]
+  unless with.is_a?(Hash)
+    errors << "#{where} has no with:"
+    next
+  end
+
+  step_env = step["env"].is_a?(Hash) ? step["env"] : {}
+  env = EnvContext.new(workflow: workflow_env, job: job_env, step: step_env)
+  key_template = with["key"]
+  key_env = env
+  if save
+    output_match = key_template.to_s.match(
+      /\A\s*\$\{\{\s*steps\.([A-Za-z_][A-Za-z0-9_-]*)\.outputs\.cache-primary-key\s*\}\}\s*\z/
+    )
+    if output_match
+      source = steps_by_id[output_match[1]]
+      source_with = source.is_a?(Hash) ? source["with"] : nil
+      source_index = source ? all_steps.index { |candidate| candidate.equal?(source) } : nil
+      if source.is_a?(Hash) && source["uses"].to_s.start_with?("actions/cache/restore") &&
+         source_with.is_a?(Hash) && source_index && step_index && source_index < step_index
+        key_template = source_with["key"]
+        source_env = source["env"].is_a?(Hash) ? source["env"] : {}
+        key_env = EnvContext.new(workflow: workflow_env, job: job_env, step: source_env)
+      else
+        errors << "#{where} save key must reference an earlier cache restore step's cache-primary-key"
+      end
+    elsif key_template.to_s.include?("cache-primary-key")
+      errors << "#{where} save key must be exactly ${{ steps.<id>.outputs.cache-primary-key }}"
+    end
+  end
+  expressions = key_env.scan(key_template).join("\n")
+
+  errors << "#{where} must use hashFiles() in a ${{ }} expression in its key" unless expressions.include?("hashFiles(")
+  hashed = expressions.scan(/hashFiles\(([^)]*)\)/).flatten
+    .flat_map { |arguments| arguments.split(",") }
+    .map { |argument| File.basename(argument.strip.gsub(/\A["']|["']\z/, "")) }
+  unless hashed.any? { |argument| LOCKFILES.include?(argument) }
+    errors << "#{where} must hash a dependency lock (#{LOCKFILES.join(' or ')}) with hashFiles() in its key"
+  end
+  unless expressions.match?(/\b(?:runner|matrix)\.os\b/)
+    errors << "#{where} must include an OS dimension (runner.os or matrix.os) in a ${{ }} expression in its key"
+  end
+  errors << "#{where} has no path" if with["path"].to_s.strip.empty?
+
+  unless save
+    hash_calls = expressions.scan(/hashFiles\([^)]*\)/)
+    restore = with["restore-keys"].to_s.lines.map(&:strip).reject(&:empty?)
+    if restore.empty?
+      errors << "#{where} has no restore-keys"
+    else
+      restore.each do |line|
+        line_expressions = env.scan(line).join("\n")
+        next if hash_calls.any? { |call| line_expressions.include?(call) }
+
+        errors << "#{where} restore key #{line.inspect} must carry the key's hash"
+      end
+    end
+  end
+end
+
+files.each do |path|
+  relative = path.delete_prefix("#{root}/")
+  workflow = YAML.safe_load_file(path, aliases: true)
+  jobs = workflow.is_a?(Hash) ? workflow["jobs"] : nil
+  next unless jobs.is_a?(Hash)
+
+  jobs.each do |job, body|
+    next unless body.is_a?(Hash) && body["steps"].is_a?(Array)
+
+    job_env = body["env"].is_a?(Hash) ? body["env"] : {}
+    workflow_env = workflow["env"].is_a?(Hash) ? workflow["env"] : {}
+    steps_by_id = body["steps"].each_with_object({}) do |step, map|
+      map[step["id"]] = step if step.is_a?(Hash) && step["id"].is_a?(String)
+    end
+    body["steps"].each_with_index do |step, index|
+      check.call("#{relative}: job #{job}", step, job_env, workflow_env, steps_by_id, body["steps"], index)
+    end
+  end
+end
+
+actions.each do |path|
+  relative = path.delete_prefix("#{root}/")
+  action = YAML.safe_load_file(path, aliases: true)
+  runs = action.is_a?(Hash) ? action["runs"] : nil
+  action_steps = runs.is_a?(Hash) ? runs["steps"] : nil
+  next unless action_steps.is_a?(Array)
+
+  steps_by_id = action_steps.each_with_object({}) do |step, map|
+    map[step["id"]] = step if step.is_a?(Hash) && step["id"].is_a?(String)
+  end
+  action_steps.each_with_index do |step, index|
+    check.call("#{relative}: action", step, {}, {}, steps_by_id, action_steps, index)
+  end
+end
+
+abort "cache_keys: no actions/cache step under #{root}; checked 0" if steps.zero?
+
+if errors.any?
+  errors.each { |error| warn "cache_keys: #{error}" }
+  warn "cache_keys: checked #{steps} cache step(s); errors=#{errors.length}"
+  exit 1
+end
+puts "cache_keys: checked #{steps} cache step(s)"

@@ -1,0 +1,1116 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+git init -q "$tmp"
+mkdir -p "$tmp/config" "$tmp/.kamal/hooks" "$tmp/.github/workflows" "$tmp/.devcontainer"
+
+PRODUCTION_KEY=""
+digest="$(printf 'a%.0s' {1..64})"
+
+write_env() {
+  cat > "$tmp/.env.ci.production" <<'ENV'
+RAFELO_API_BASE_URL=http://127.0.0.1:9
+RAILS_HOSTS=example.com
+ENV
+}
+
+write_secrets() {
+  cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+}
+
+write_hook() {
+  cat > "$tmp/.kamal/hooks/pre-deploy" <<'HOOK'
+#!/usr/bin/env sh
+script/ci/deploy_preflight
+HOOK
+  chmod +x "$tmp/.kamal/hooks/pre-deploy"
+}
+
+write_audits() {
+  cat > "$tmp/.github/workflows/audits.yml" <<'YAML'
+on:
+  schedule:
+    - cron: "0 6 * * *"
+YAML
+}
+
+write_dockerfile() {
+  cat > "$tmp/Dockerfile" <<'DOCKER'
+FROM ruby:4.0.9-slim AS base
+USER 1000:1000
+DOCKER
+}
+
+write_compose() {
+  cat > "$tmp/.devcontainer/compose.yaml" <<YAML
+services:
+  postgres:
+    image: postgres:18.6@sha256:$digest
+YAML
+}
+
+write_single() {
+  cat > "$tmp/config/deploy.yml" <<YAML
+service: rafelo
+deploy_timeout: 120
+boot:
+  limit: 1
+image: rafelo
+servers:
+  web:
+    - 192.168.0.1
+proxy:
+  buffering:
+    max_request_body: 1048576
+env:
+  secret:
+    - RAILS_MASTER_KEY
+  clear:
+    RAFELO_API_BASE_URL: https://api.example.com
+    RAILS_HOSTS: app.example.com
+    ACTIVE_STORAGE_SERVICE: local
+    SOLID_QUEUE_IN_PUMA: true
+    DB_HOST: rafelo-db
+    DB_NAME: rafelo_production
+    DB_USER: rafelo_runtime
+    DB_MIGRATION_USER: rafelo_migrator
+asset_path: /rails/public/vite
+volumes:
+  - rafelo_storage:/rails/storage
+builder:
+  arch: amd64
+accessories:
+  db:
+    image: postgres:18.6@sha256:$digest
+    env:
+      secret:
+        - POSTGRES_PASSWORD
+YAML
+}
+
+write_multi() {
+  cat > "$tmp/config/deploy.multi.yml" <<YAML
+service: rafelo
+deploy_timeout: 120
+boot:
+  limit: 1
+image: rafelo
+servers:
+  web:
+    hosts:
+      - 192.168.0.1
+      - 192.168.0.2
+  job:
+    hosts:
+      - 192.168.0.1
+    cmd: bin/jobs
+proxy:
+  buffering:
+    max_request_body: 1048576
+env:
+  secret:
+    - RAILS_MASTER_KEY
+  clear:
+    RAFELO_API_BASE_URL: https://api.example.com
+    RAILS_HOSTS: app.example.com
+    ACTIVE_STORAGE_SERVICE: amazon
+    DB_HOST: db.example.com
+    DB_NAME: rafelo_production
+    DB_USER: rafelo_runtime
+    DB_MIGRATION_USER: rafelo_migrator
+    AWS_REGION: us-east-1
+    AWS_BUCKET: rafelo-production
+asset_path: /rails/public/vite
+builder:
+  arch: amd64
+YAML
+}
+
+reset() {
+  rm -rf "$tmp"
+  mkdir -p "$tmp/config" "$tmp/.kamal/hooks" "$tmp/.github/workflows" "$tmp/.devcontainer"
+  git init -q "$tmp"
+  write_env
+  write_secrets
+  write_hook
+  write_audits
+  write_dockerfile
+  write_compose
+  write_single
+  write_multi
+  git -C "$tmp" add -A
+}
+
+edit_yaml() {
+  local file="$1"
+  local code="$2"
+  ruby -ryaml -e 'file, code = ARGV; config = YAML.load_file(file); eval(code); File.write(file, YAML.dump(config))' "$file" "$code"
+}
+
+expect_pass() {
+  local name="$1"
+  if ! "$root/script/ci/deploy_preflight" "$tmp" >/dev/null 2>&1; then
+    echo "deploy_preflight_canary: $name failed" >&2
+    "$root/script/ci/deploy_preflight" "$tmp" >&2 || true
+    exit 1
+  fi
+}
+
+expect_pass_with_output() {
+  local name="$1" expected="$2" output
+  if ! output=$("$root/script/ci/deploy_preflight" "$tmp" 2>&1); then
+    echo "deploy_preflight_canary: $name failed" >&2
+    echo "$output" >&2
+    exit 1
+  fi
+  if [[ "$output" != *"$expected"* ]]; then
+    echo "deploy_preflight_canary: $name did not print $expected" >&2
+    echo "$output" >&2
+    exit 1
+  fi
+}
+
+expect_pass_with_root_output() {
+  local name="$1" dir="$2" expected="$3" output
+  if ! output=$("$root/script/ci/deploy_preflight" --root "$dir" 2>&1); then
+    echo "deploy_preflight_canary: $name failed" >&2
+    echo "$output" >&2
+    exit 1
+  fi
+  if [[ "$output" != *"$expected"* ]]; then
+    echo "deploy_preflight_canary: $name did not print $expected" >&2
+    echo "$output" >&2
+    exit 1
+  fi
+}
+
+expect_fail_with_root() {
+  local name="$1" dir="$2" expected="$3" output
+  if output=$("$root/script/ci/deploy_preflight" --root "$dir" 2>&1); then
+    echo "deploy_preflight_canary: $name passed" >&2
+    exit 1
+  fi
+  if [[ "$output" != *"$expected"* ]]; then
+    echo "deploy_preflight_canary: $name did not name $expected" >&2
+    echo "$output" >&2
+    exit 1
+  fi
+}
+
+expect_fail() {
+  local name="$1"
+  if "$root/script/ci/deploy_preflight" "$tmp" >/dev/null 2>&1; then
+    echo "deploy_preflight_canary: $name passed" >&2
+    exit 1
+  fi
+}
+
+expect_fail_with() {
+  local name="$1" expected="$2" output
+  if output=$("$root/script/ci/deploy_preflight" "$tmp" 2>&1); then
+    echo "deploy_preflight_canary: $name passed" >&2
+    exit 1
+  fi
+  if [[ "$output" != *"$expected"* ]]; then
+    echo "deploy_preflight_canary: $name did not name $expected" >&2
+    echo "$output" >&2
+    exit 1
+  fi
+}
+
+expect_fail_with_deploy() {
+  local name="$1" expected="$2" output
+  if output=$(RAILS_MASTER_KEY="$PRODUCTION_KEY" "$root/script/ci/deploy_preflight" "$tmp" --deploy 2>&1); then
+    echo "deploy_preflight_canary: $name passed" >&2
+    exit 1
+  fi
+  if [[ "$output" != *"$expected"* ]]; then
+    echo "deploy_preflight_canary: $name did not name $expected" >&2
+    echo "$output" >&2
+    exit 1
+  fi
+}
+
+expect_pass_with_deploy() {
+  local name="$1"
+  if ! RAILS_MASTER_KEY="$PRODUCTION_KEY" "$root/script/ci/deploy_preflight" "$tmp" --deploy >/dev/null 2>&1; then
+    echo "deploy_preflight_canary: $name failed" >&2
+    RAILS_MASTER_KEY="$PRODUCTION_KEY" "$root/script/ci/deploy_preflight" "$tmp" --deploy >&2 || true
+    exit 1
+  fi
+}
+
+expect_pass_with_deploy_destination() {
+  local name="$1" destination="$2"
+  if ! KAMAL_DESTINATION="$destination" RAILS_MASTER_KEY="$PRODUCTION_KEY" "$root/script/ci/deploy_preflight" "$tmp" --deploy >/dev/null 2>&1; then
+    echo "deploy_preflight_canary: $name failed" >&2
+    KAMAL_DESTINATION="$destination" RAILS_MASTER_KEY="$PRODUCTION_KEY" "$root/script/ci/deploy_preflight" "$tmp" --deploy >&2 || true
+    exit 1
+  fi
+}
+
+expect_pass_with_deploy_custom_path() {
+  local name="$1"
+  if ! RAILS_MASTER_KEY="$PRODUCTION_KEY" "$root/script/ci/deploy_preflight" "$tmp" --deploy >/dev/null 2>&1; then
+    echo "deploy_preflight_canary: $name failed" >&2
+    RAILS_MASTER_KEY="$PRODUCTION_KEY" "$root/script/ci/deploy_preflight" "$tmp" --deploy >&2 || true
+    exit 1
+  fi
+}
+
+expect_fail_with_destination() {
+  local name="$1" destination="$2" expected="$3" output
+  if output=$(KAMAL_DESTINATION="$destination" "$root/script/ci/deploy_preflight" "$tmp" 2>&1); then
+    echo "deploy_preflight_canary: $name passed" >&2
+    exit 1
+  fi
+  if [[ "$output" != *"$expected"* ]]; then
+    echo "deploy_preflight_canary: $name did not name $expected" >&2
+    echo "$output" >&2
+    exit 1
+  fi
+}
+
+expect_pass_with_destination() {
+  local name="$1" destination="$2"
+  if ! KAMAL_DESTINATION="$destination" "$root/script/ci/deploy_preflight" "$tmp" >/dev/null 2>&1; then
+    echo "deploy_preflight_canary: $name failed" >&2
+    KAMAL_DESTINATION="$destination" "$root/script/ci/deploy_preflight" "$tmp" >&2 || true
+    exit 1
+  fi
+}
+
+expect_fail_with_deploy_env() {
+  local name="$1" expected="$2" output
+  if output=$(env -u RAILS_MASTER_KEY "$root/script/ci/deploy_preflight" "$tmp" --deploy 2>&1); then
+    echo "deploy_preflight_canary: $name passed" >&2
+    exit 1
+  fi
+  if [[ "$output" != *"$expected"* ]]; then
+    echo "deploy_preflight_canary: $name did not name $expected" >&2
+    echo "$output" >&2
+    exit 1
+  fi
+}
+
+expect_fail_with_deploy_key() {
+  local name="$1" expected="$2" output
+  if output=$(RAILS_MASTER_KEY=fixture "$root/script/ci/deploy_preflight" "$tmp" --deploy 2>&1); then
+    echo "deploy_preflight_canary: $name passed" >&2
+    exit 1
+  fi
+  if [[ "$output" != *"$expected"* ]]; then
+    echo "deploy_preflight_canary: $name did not name $expected" >&2
+    echo "$output" >&2
+    exit 1
+  fi
+}
+
+reset
+expect_pass "valid profiles"
+
+reset
+expect_pass_with_output "valid profiles print the inspected count" "checked=8 tracked_paths"
+
+reset
+expect_pass_with_root_output "the --root option with the inspected count" "$tmp" "checked=8 tracked_paths"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config.delete("deploy_timeout")'
+if output=$("$root/script/ci/deploy_preflight" --root "$tmp" 2>&1); then
+  echo "deploy_preflight_canary: a failing fixture passed" >&2
+  exit 1
+fi
+if [[ "$output" != *"checked=8 tracked_paths"* || "$output" != *"errors="* ]]; then
+  echo "deploy_preflight_canary: the failure line does not print the inspected count" >&2
+  echo "$output" >&2
+  exit 1
+fi
+
+empty_root="$(mktemp -d)"
+git init -q "$empty_root"
+if output=$("$root/script/ci/deploy_preflight" --root "$empty_root" 2>&1); then
+  echo "deploy_preflight_canary: an empty root passed" >&2
+  rm -rf "$empty_root"
+  exit 1
+fi
+rm -rf "$empty_root"
+if [[ "$output" != *"checked=0 tracked_paths"* ]]; then
+  echo "deploy_preflight_canary: an empty root did not print checked=0" >&2
+  echo "$output" >&2
+  exit 1
+fi
+
+# A documented Kamal secrets line may use command substitution; the preflight
+# reads key names only, so the command never runs (SEC-07, OPS-06).
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY=$(touch marker)
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+git -C "$tmp" add -A
+expect_pass "a command substitution in the example"
+if [ -e "$tmp/marker" ]; then
+  echo "deploy_preflight_canary: a command substitution in the example executed" >&2
+  exit 1
+fi
+
+reset
+cat > "$tmp/.kamal/secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$(touch marker)
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_pass "a command substitution in a secrets source"
+if [ -e "$tmp/marker" ]; then
+  echo "deploy_preflight_canary: a command substitution in a source executed" >&2
+  exit 1
+fi
+
+# Kamal resolves the path with File, so `./` and `..` spellings name one file.
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = "./.kamal/app-secrets"'
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = "./.kamal/app-secrets"'
+cat > "$tmp/.kamal/app-secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+git -C "$tmp" add -A
+expect_fail_with "a tracked custom secrets file under ./" "tracked secret files"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = ".kamal/../.kamal/app-secrets"'
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = ".kamal/../.kamal/app-secrets"'
+cat > "$tmp/.kamal/app-secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+git -C "$tmp" add -A
+expect_fail_with "a tracked custom secrets file under .." "tracked secret files"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = "./.kamal/secrets"'
+expect_pass "a ./-spelled secrets_path matches the default"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+cat > "$tmp/.kamal/app-secrets-common" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+printf 'RAILS_MASTER_KEY=\n' > "$tmp/.kamal/app-secrets"
+expect_fail_with "the last source names an empty RAILS_MASTER_KEY" "must name RAILS_MASTER_KEY"
+
+reset
+printf 'secrets_path: [unclosed\n' > "$tmp/config/deploy.production.yml"
+expect_fail_with_destination "a malformed destination overlay" "production" "is not valid YAML"
+
+reset
+printf 'secrets_path: *prod\n' > "$tmp/config/deploy.production.yml"
+expect_fail_with_destination "an overlay with an undefined alias" "production" "is not valid YAML"
+
+reset
+printf -- '- secrets_path: .kamal/app-secrets\n' > "$tmp/config/deploy.production.yml"
+expect_fail_with_destination "a list overlay" "production" "must be a mapping"
+
+# Dotenv treats `export KEY` with no value as a no-op when the key already
+# exists in the file, and as a format error when it does not (OPS-06).
+reset
+cat > "$tmp/.kamal/secrets" <<'SECRETS'
+RAILS_MASTER_KEY=last
+export RAILS_MASTER_KEY
+POSTGRES_PASSWORD=last
+SECRETS
+expect_pass "an export with no value after an assignment"
+
+reset
+cat > "$tmp/.kamal/secrets" <<'SECRETS'
+export RAILS_MASTER_KEY
+POSTGRES_PASSWORD=last
+SECRETS
+expect_fail_with "an export-only RAILS_MASTER_KEY" "is not a valid secrets file"
+
+reset
+cat > "$tmp/.kamal/secrets" <<'SECRETS'
+RAILS_MASTER_KEY=last
+export POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "an export-only accessory secret" "is not a valid secrets file"
+
+reset
+printf 'RAILS_MASTER_KEY=$RAILS_MASTER_KEY\rPOSTGRES_PASSWORD=$POSTGRES_PASSWORD\r' > "$tmp/.kamal/secrets"
+expect_pass "a CR-only secrets file"
+
+# A checkout reached through a symlink must still normalize to the physical
+# repo, or a tracked secret under an absolute logical path is hidden (SEC-07).
+reset
+link="$tmp-link"
+ln -sfn "$tmp" "$link"
+edit_yaml "$tmp/config/deploy.yml" "config[\"secrets_path\"] = \"$link/.kamal/app-secrets\""
+edit_yaml "$tmp/config/deploy.multi.yml" "config[\"secrets_path\"] = \"$link/.kamal/app-secrets\""
+cat > "$tmp/.kamal/app-secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+git -C "$tmp" add -A
+expect_fail_with_root "a tracked custom secret behind a symlinked root" "$link" "tracked secret files"
+rm -f "$link"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+# Show the export form for the registry password.
+export KAMAL_REGISTRY_PASSWORD
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+git -C "$tmp" add -A
+expect_pass "an example with a bare export of another key"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+export RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+git -C "$tmp" add -A
+expect_fail_with "an example with only a bare RAILS_MASTER_KEY export" "must name RAILS_MASTER_KEY"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+cat > "$tmp/.kamal/app-secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+mv "$tmp/.kamal/app-secrets" "$tmp/.kamal/app-secrets_old"
+git -C "$tmp" add -A
+expect_fail_with "a tracked custom secrets backup with an _old suffix" "tracked secret files"
+
+reset
+cat > "$tmp/.kamal/secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+export GITHUB_TOKEN # ghp_do_not_print_me
+SECRETS
+if output=$("$root/script/ci/deploy_preflight" "$tmp" 2>&1); then
+  echo "deploy_preflight_canary: a bare export with a comment passed" >&2
+  exit 1
+fi
+if [[ "$output" != *"is not a valid secrets file"* ]]; then
+  echo "deploy_preflight_canary: a bare export error did not name the file" >&2
+  echo "$output" >&2
+  exit 1
+fi
+if [[ "$output" == *"ghp_do_not_print_me"* ]]; then
+  echo "deploy_preflight_canary: a format error echoed the secrets line" >&2
+  exit 1
+fi
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config.delete("deploy_timeout")'
+expect_fail "missing deploy_timeout"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["servers"]["web"] = "192.168.0.1"'
+expect_fail "a scalar servers role"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["servers"]["web"] = { "cmd" => "x" }'
+expect_fail "a servers role hash without hosts"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["env"]["secret"] = "RAILS_MASTER_KEY"'
+expect_fail "a scalar env.secret"
+
+reset
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["boot"]["limit"] = 2'
+expect_fail "multi-host without boot.limit: 1"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "secrets without RAILS_MASTER_KEY" "OPS-06/SEC-07: .kamal/secrets.example must name RAILS_MASTER_KEY"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+# RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "secrets example with a commented RAILS_MASTER_KEY" "OPS-06/SEC-07: .kamal/secrets.example must name RAILS_MASTER_KEY"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+NOT_RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+SECRETS
+expect_fail_with "secrets example with a RAILS_MASTER_KEY substring" "OPS-06/SEC-07: .kamal/secrets.example must name RAILS_MASTER_KEY"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY=
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "secrets example with an empty RAILS_MASTER_KEY" "OPS-06/SEC-07: .kamal/secrets.example must name RAILS_MASTER_KEY"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY=   
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "secrets example with a whitespace-only RAILS_MASTER_KEY" "OPS-06/SEC-07: .kamal/secrets.example must name RAILS_MASTER_KEY"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+export RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+export POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_pass "a secrets example with export"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY = $RAILS_MASTER_KEY
+POSTGRES_PASSWORD = $POSTGRES_PASSWORD
+SECRETS
+expect_pass "a secrets example with spaces around ="
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY: $RAILS_MASTER_KEY
+POSTGRES_PASSWORD: $POSTGRES_PASSWORD
+SECRETS
+expect_pass "a secrets example with a colon"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY=value
+RAILS_MASTER_KEY=
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "a duplicate RAILS_MASTER_KEY whose last line is empty" "OPS-06/SEC-07: .kamal/secrets.example must name RAILS_MASTER_KEY"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+export RAILS_MASTER_KEY=$(cat config/master.key)
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "an exported RAILS_MASTER_KEY reading config/master.key" "never config/master.key"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY: $(cat config/master.key)
+POSTGRES_PASSWORD: $POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "a colon RAILS_MASTER_KEY reading config/master.key" "never config/master.key"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY= # comment only
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "an inline comment as the RAILS_MASTER_KEY value" "OPS-06/SEC-07: .kamal/secrets.example must name RAILS_MASTER_KEY"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY="holder # $(cat config/master.key)"
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "a quoted RAILS_MASTER_KEY reading config/master.key after #" "never config/master.key"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY="" # comment
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "an empty double-quoted RAILS_MASTER_KEY with a comment" "OPS-06/SEC-07: .kamal/secrets.example must name RAILS_MASTER_KEY"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY='' # comment
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "an empty single-quoted RAILS_MASTER_KEY with a comment" "OPS-06/SEC-07: .kamal/secrets.example must name RAILS_MASTER_KEY"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY=$(cat config/master.key)
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "a dangerous RAILS_MASTER_KEY overridden by a safe line" "never config/master.key"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY=$(cat config/credentials/production.key)
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "a RAILS_MASTER_KEY reading a production key" "never config/master.key"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY # never config/master.key
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_pass "a RAILS_MASTER_KEY whose comment names config/master.key"
+
+reset
+cat > "$tmp/.kamal/secrets" <<'SECRETS'
+RAILS_MASTER_KEY=
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "secrets with an empty RAILS_MASTER_KEY" "OPS-06/SEC-07: .kamal/secrets must name RAILS_MASTER_KEY"
+
+reset
+cat > "$tmp/.kamal/secrets" <<'SECRETS'
+# RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "secrets with a commented RAILS_MASTER_KEY" "OPS-06/SEC-07: .kamal/secrets must name RAILS_MASTER_KEY"
+
+reset
+cat > "$tmp/.kamal/secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY=$(cat config/master.key)
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_fail_with "secrets reading config/master.key" "never config/master.key"
+
+reset
+echo "SECRET=1" > "$tmp/.env.local"
+git -C "$tmp" add -f .env.local
+expect_fail_with "tracked .env.local" "OPS-06/SEC-07"
+
+reset
+mkdir -p "$tmp/config/credentials"
+echo "dummy" > "$tmp/config/credentials/production.key"
+git -C "$tmp" add -f config/credentials/production.key
+expect_fail_with "tracked production key" "OPS-06/SEC-07"
+
+reset
+cat > "$tmp/.kamal/secrets-common" <<'SECRETS'
+RAILS_MASTER_KEY=real
+POSTGRES_PASSWORD=real
+SECRETS
+git -C "$tmp" add -f .kamal/secrets-common
+expect_fail_with "tracked .kamal/secrets-common" "OPS-06/SEC-07: .kamal/secrets-common must not be tracked"
+
+reset
+cp "$tmp/.kamal/secrets.example" "$tmp/.kamal/secrets.bak"
+git -C "$tmp" add -f .kamal/secrets.bak
+expect_fail_with "tracked .kamal/secrets.bak" "OPS-06/SEC-07"
+
+reset
+cat > "$tmp/.kamal/secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+git -C "$tmp" add -f .kamal/secrets
+rm "$tmp/.kamal/secrets"
+expect_fail_with "a tracked .kamal/secrets deleted from the worktree" "OPS-06/SEC-07: .kamal/secrets must not be tracked"
+
+reset
+cp "$tmp/.kamal/secrets.example" "$tmp/.kamal/secrets_old"
+git -C "$tmp" add -f .kamal/secrets_old
+expect_fail_with "tracked .kamal/secrets_old" "OPS-06/SEC-07"
+
+reset
+echo "dummy" > "$tmp/config/master.key.bak"
+git -C "$tmp" add -f config/master.key.bak
+expect_fail_with "tracked config/master.key.bak" "OPS-06/SEC-07"
+
+reset
+mkdir -p "$tmp/config/credentials"
+echo "dummy" > "$tmp/config/credentials/production.key.bak"
+git -C "$tmp" add -f config/credentials/production.key.bak
+expect_fail_with "tracked production key backup" "OPS-06/SEC-07"
+
+reset
+mkdir -p "$tmp/config/credentials"
+echo "dummy" > "$tmp/config/credentials/production.key_old"
+git -C "$tmp" add -f config/credentials/production.key_old
+expect_fail_with "tracked production key with an underscore suffix" "OPS-06/SEC-07"
+
+reset
+mkdir -p "$tmp/config/credentials"
+echo "dummy" > "$tmp/config/credentials/production.key-old"
+git -C "$tmp" add -f config/credentials/production.key-old
+expect_fail_with "tracked production key with a dash suffix" "OPS-06/SEC-07"
+
+reset
+mkdir -p "$tmp/config/credentials"
+echo "dummy" > "$tmp/config/credentials/production.keys"
+git -C "$tmp" add -f config/credentials/production.keys
+expect_fail_with "tracked production keys file" "OPS-06/SEC-07"
+
+reset
+cat > "$tmp/.kamal/secrets-common" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_pass "an untracked .kamal/secrets-common with the key"
+
+reset
+cat > "$tmp/.kamal/secrets.production" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_pass_with_destination "a destination secrets file" "production"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+cat > "$tmp/.kamal/app-secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_pass "a custom secrets_path on both profiles"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+cat > "$tmp/.kamal/app-secrets.example" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+git -C "$tmp" add -f .kamal/app-secrets.example
+expect_pass "a tracked custom secrets example"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+cat > "$tmp/.kamal/app-secrets.production" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+git -C "$tmp" add -f .kamal/app-secrets.production
+expect_fail_with "a tracked custom destination secrets file" "tracked secret files"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+cp "$tmp/.kamal/secrets.example" "$tmp/.kamal/app-secrets.bak"
+git -C "$tmp" add -f .kamal/app-secrets.bak
+expect_fail_with "a tracked custom secrets backup" "tracked secret files"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+cat > "$tmp/.kamal/app-secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+git -C "$tmp" add -f .kamal/app-secrets
+expect_fail_with_destination "a tracked custom base secrets file with a destination" "production" "tracked secret files"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+expect_fail_with "a custom secrets_path only on the single-host profile" "profiles must use one secrets_path"
+
+reset
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+expect_fail_with "a custom secrets_path only on the multi-host profile" "profiles must use one secrets_path"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = ".kamal/multi-secrets"'
+expect_fail_with "an explicit different secrets_path per profile" "profiles must use one secrets_path; found"
+
+
+reset
+echo "EXTRA_KEY=1" >> "$tmp/.env.ci.production"
+expect_fail ".env.ci.production key missing from env.clear"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["env"]["secret"] << "OTHER_SECRET"'
+expect_fail "second app env.secret"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["env"]["clear"]["SECRET_KEY_BASE"] = "x"'
+expect_fail "config/deploy.yml names SECRET_KEY_BASE"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["env"]["clear"]["SECRET_KEY_BASE_DUMMY"] = "x"'
+expect_fail "config/deploy.yml names SECRET_KEY_BASE_DUMMY"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["asset_path"] = "/rails/public/assets"'
+expect_fail "generated asset_path"
+
+reset
+cat > "$tmp/Dockerfile" <<'DOCKER'
+FROM ruby:4.0.9-slim AS base
+DOCKER
+expect_fail "final stage without USER"
+
+reset
+cat > "$tmp/Dockerfile" <<'DOCKER'
+FROM ruby:4.0.9-slim AS base
+USER 1000:1000
+USER root
+DOCKER
+expect_fail "USER root after a non-root user"
+
+reset
+cat > "$tmp/Dockerfile" <<'DOCKER'
+FROM ruby:4.0.9-slim AS base
+USER 00
+DOCKER
+expect_fail "USER 00"
+
+reset
+cat > "$tmp/Dockerfile" <<'DOCKER'
+FROM ruby:4.0.9-slim AS base
+ARG UID=0
+USER $UID
+DOCKER
+expect_fail "ARG UID=0"
+
+reset
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["env"]["clear"]["SOLID_QUEUE_IN_PUMA"] = true'
+expect_fail "multi-host with SOLID_QUEUE_IN_PUMA"
+
+reset
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["env"]["clear"]["ACTIVE_STORAGE_SERVICE"] = "local"'
+expect_fail "multi-host with Disk Active Storage"
+
+reset
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["servers"].delete("job")'
+expect_fail "multi-host without a job role"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["accessories"]["db"]["image"] = "postgres:18.6"'
+expect_fail "unpinned PostgreSQL accessory"
+
+reset
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["image"] = "other"'
+expect_fail "profiles with different images"
+
+reset
+rm -f "$tmp/.kamal/hooks/pre-deploy"
+expect_fail "missing pre-deploy hook"
+
+reset
+cat > "$tmp/.kamal/secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+expect_pass "present but untracked .kamal/secrets with a tracked example"
+
+reset
+cat > "$tmp/.kamal/secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+git -C "$tmp" add -f .kamal/secrets
+expect_fail_with "tracked .kamal/secrets" "OPS-06/SEC-07: .kamal/secrets must not be tracked"
+
+write_production_credentials() {
+  local content="$1" key
+  key="$(ruby -rsecurerandom -e 'puts SecureRandom.hex(16)')"
+  PRODUCTION_KEY="$key"
+  mkdir -p "$tmp/config/credentials"
+  cp "$root/config/credentials/dummy.key" "$tmp/config/credentials/dummy.key"
+  cp "$root/config/credentials/dummy.yml.enc" "$tmp/config/credentials/dummy.yml.enc"
+  printf '%s' "$key" > "$tmp/config/credentials/production.key"
+  cat > "$tmp/.kamal/secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+  BUNDLE_GEMFILE="$root/Gemfile" bundle exec ruby -ractive_support \
+    -ractive_support/encrypted_configuration -e '
+      config = ActiveSupport::EncryptedConfiguration.new(
+        config_path: ARGV[0], key_path: ARGV[1], env_key: "RAILS_MASTER_KEY", raise_if_missing_key: true
+      )
+      config.write(ARGV[2])
+    ' "$tmp/config/credentials/production.yml.enc" "$tmp/config/credentials/production.key" "$content"
+}
+
+non_dummy_credentials_yaml() {
+  BUNDLE_GEMFILE="$root/Gemfile" bundle exec ruby -ractive_support \
+    -ractive_support/encrypted_configuration -ryaml -e '
+      config = ActiveSupport::EncryptedConfiguration.new(
+        config_path: ARGV[0], key_path: ARGV[1], env_key: "RAILS_MASTER_KEY", raise_if_missing_key: true
+      )
+      walk = lambda do |h|
+        h.transform_values { |child| child.is_a?(Hash) ? walk.call(child) : "fixture-#{child}" }
+      end
+      print walk.call(config.config).to_yaml
+    ' "$root/config/credentials/dummy.yml.enc" "$root/config/credentials/dummy.key"
+}
+
+dummy_credentials_yaml() {
+  BUNDLE_GEMFILE="$root/Gemfile" bundle exec ruby -ractive_support \
+    -ractive_support/encrypted_configuration -ryaml -e '
+      config = ActiveSupport::EncryptedConfiguration.new(
+        config_path: ARGV[0], key_path: ARGV[1], env_key: "RAILS_MASTER_KEY", raise_if_missing_key: true
+      )
+      print config.config.to_yaml
+    ' "$root/config/credentials/dummy.yml.enc" "$root/config/credentials/dummy.key"
+}
+
+reset
+cat > "$tmp/config/deploy.production.yml" <<'YAML'
+secrets_path: .kamal/app-secrets
+YAML
+cat > "$tmp/config/deploy.multi.production.yml" <<'YAML'
+secrets_path: .kamal/app-secrets
+YAML
+cat > "$tmp/.kamal/app-secrets.production" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+write_production_credentials "$(cat <<'YAML'
+secret_key_base: fixture-secret-key-base
+active_record_encryption:
+  primary_key: fixture-primary-key
+  deterministic_key: fixture-deterministic-key
+  key_derivation_salt: fixture-salt
+database:
+  password: fixture-db-password
+  migration_password: fixture-migration-password
+aws:
+  access_key_id: fixture-access-key
+  secret_access_key: fixture-secret-access-key
+YAML
+)"
+rm -f "$tmp/.kamal/secrets"
+expect_pass_with_deploy_destination "a destination overlay secrets_path" "production"
+
+reset
+cat > "$tmp/config/deploy.production.yml" <<'YAML'
+secrets_path: .kamal/app-secrets
+YAML
+expect_fail_with_destination "a destination overlay secrets_path on one profile" "production" "profiles must use one secrets_path"
+
+reset
+write_production_credentials "--- {}\n"
+expect_pass "empty production credentials outside a deploy"
+expect_fail_with_deploy "empty production credentials at deploy" "production credentials are empty"
+
+reset
+write_production_credentials "secret_key_base: fixture\n"
+expect_fail_with_deploy "partial production credentials at deploy" "missing=active_record_encryption.primary_key"
+
+reset
+write_production_credentials "$(non_dummy_credentials_yaml)
+extra:
+  key: fixture-extra"
+expect_fail "an extra production credential path" "extra=extra.key"
+
+reset
+mkdir -p "$tmp/config/credentials"
+cp "$root/config/credentials/dummy.key" "$tmp/config/credentials/dummy.key"
+cp "$root/config/credentials/dummy.yml.enc" "$tmp/config/credentials/dummy.yml.enc"
+cp "$root/config/credentials/dummy.yml.enc" "$tmp/config/credentials/production.yml.enc"
+cp "$root/config/credentials/dummy.key" "$tmp/config/credentials/production.key"
+cat > "$tmp/.kamal/secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+PRODUCTION_KEY="$(cat "$root/config/credentials/dummy.key")"
+expect_fail_with_deploy "the committed dummy key at deploy" "must not run on config/credentials/dummy.key"
+
+reset
+write_production_credentials "$(dummy_credentials_yaml)"
+expect_fail_with_deploy "the committed dummy values with a fresh key" "reuse the dummy values"
+
+reset
+write_production_credentials "$(cat <<'YAML'
+secret_key_base: fixture
+database:
+  password: ""
+YAML
+)"
+expect_fail_with_deploy "a blank production credential" "blank values: database.password"
+
+reset
+write_production_credentials "$(non_dummy_credentials_yaml)"
+expect_pass_with_deploy "complete non-dummy production credentials at deploy"
+
+reset
+rm -f "$tmp/.github/workflows/audits.yml"
+expect_fail_with "missing daily advisory workflow" "daily advisory workflow"
+
+reset
+mkdir -p "$tmp/template/.github/workflows"
+mv "$tmp/.github/workflows/audits.yml" "$tmp/template/.github/workflows/audits.yml"
+expect_pass "template repository uses the payload audits workflow"
+
+reset
+expect_fail_with_deploy_env "a deploy without RAILS_MASTER_KEY in the environment" "RAILS_MASTER_KEY must be set for a deploy"
+
+reset
+expect_fail_with_deploy_key "a deploy without a Kamal secrets source" "a deploy needs .kamal/secrets-common or .kamal/secrets"
+
+reset
+cat > "$tmp/.kamal/secrets.production" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+write_production_credentials "$(cat <<'YAML'
+secret_key_base: fixture-secret-key-base
+active_record_encryption:
+  primary_key: fixture-primary-key
+  deterministic_key: fixture-deterministic-key
+  key_derivation_salt: fixture-salt
+database:
+  password: fixture-db-password
+  migration_password: fixture-migration-password
+aws:
+  access_key_id: fixture-access-key
+  secret_access_key: fixture-secret-access-key
+YAML
+)"
+rm -f "$tmp/.kamal/secrets"
+expect_pass_with_deploy_destination "a destination secrets file at deploy" "production"
+
+reset
+edit_yaml "$tmp/config/deploy.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+edit_yaml "$tmp/config/deploy.multi.yml" 'config["secrets_path"] = ".kamal/app-secrets"'
+cat > "$tmp/.kamal/app-secrets" <<'SECRETS'
+RAILS_MASTER_KEY=$RAILS_MASTER_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SECRETS
+write_production_credentials "$(cat <<'YAML'
+secret_key_base: fixture-secret-key-base
+active_record_encryption:
+  primary_key: fixture-primary-key
+  deterministic_key: fixture-deterministic-key
+  key_derivation_salt: fixture-salt
+database:
+  password: fixture-db-password
+  migration_password: fixture-migration-password
+aws:
+  access_key_id: fixture-access-key
+  secret_access_key: fixture-secret-access-key
+YAML
+)"
+rm -f "$tmp/.kamal/secrets"
+expect_pass_with_deploy_custom_path "a custom secrets_path at deploy"
+
+reset
+write_production_credentials "$(cat <<'YAML'
+secret_key_base: fixture-secret-key-base
+active_record_encryption:
+  primary_key: fixture-primary-key
+  deterministic_key: fixture-deterministic-key
+  key_derivation_salt: fixture-salt
+database:
+  password: fixture-db-password
+  migration_password: fixture-migration-password
+aws:
+  access_key_id: fixture-access-key
+  secret_access_key: fixture-secret-access-key
+YAML
+)"
+rm -f "$tmp/.kamal/secrets"
+if KAMAL_DESTINATION=production RAILS_MASTER_KEY="$PRODUCTION_KEY" "$root/script/ci/deploy_preflight" "$tmp" --deploy >/dev/null 2>&1; then
+  echo "deploy_preflight_canary: a deploy without its destination source passed" >&2
+  exit 1
+fi
+
+echo "deploy_preflight_canary: checked 102 cases"
