@@ -12,6 +12,11 @@ vi.mock("@inertiajs/react", () => ({
       {children}
     </a>
   ),
+  useForm: () => ({
+    processing: false,
+    transform: () => undefined,
+    delete: () => undefined,
+  }),
 }));
 
 import { InvoicesIndexScreen } from "./index_screen";
@@ -21,6 +26,8 @@ const props = {
   newHref: "/en/billing/invoices/new",
   previousHref: null,
   nextHref: null,
+  meta: { formToken: "token" },
+  errors: {},
   can: {},
 };
 

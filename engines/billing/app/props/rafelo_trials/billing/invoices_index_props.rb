@@ -6,6 +6,7 @@ module RafeloTrials
       policy_class RafeloTrials::Billing::InvoicePolicy
       capability RafeloTrials::Billing::Permissions::INVOICE_READ, :index?
       capability RafeloTrials::Billing::Permissions::INVOICE_CREATE, :create?
+      capability RafeloTrials::Billing::Permissions::INVOICE_DELETE, :destroy?
 
       def initialize(context:, page:, query:)
         super(context: context)
@@ -21,7 +22,7 @@ module RafeloTrials
             previousHref: previous_href,
             nextHref: next_href
           },
-          meta: {},
+          meta: { formToken: Rafelo::Core::FormToken.issue(session_id: context.session_id) },
           query: @query.to_h,
           pagination: {
             kind: "offset",
@@ -32,7 +33,8 @@ module RafeloTrials
           },
           can: capabilities(
             RafeloTrials::Billing::Permissions::INVOICE_READ,
-            RafeloTrials::Billing::Permissions::INVOICE_CREATE
+            RafeloTrials::Billing::Permissions::INVOICE_CREATE,
+            RafeloTrials::Billing::Permissions::INVOICE_DELETE
           )
         }
       end
@@ -46,8 +48,20 @@ module RafeloTrials
           customerName: invoice.customer_name,
           status: invoice.status,
           total: Rafelo::Core::Money.wire(invoice.total_minor, invoice.currency),
-          issuedOn: invoice.issued_on
+          issuedOn: invoice.issued_on,
+          deleteHref: delete_href(invoice)
         }
+      end
+
+      def delete_href(invoice)
+        options = { id: invoice.id }
+        options[:page] = @query.page if @query.page > 1
+        options[:per_page] = @query.per_page if @query.per_page != default_per_page
+        context.urls.route(:billing, :invoice, **options)
+      end
+
+      def default_per_page
+        @default_per_page ||= Rafelo::Core::ListQuery.from({}, sort: []).per_page
       end
 
       def previous_href

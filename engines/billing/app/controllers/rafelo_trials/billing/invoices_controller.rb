@@ -5,7 +5,7 @@ module RafeloTrials
     class InvoicesController < Rafelo::Core::BaseController
       layout "application"
 
-      throttle to: 30, within: 1.minute, only: :create, name: "billing/invoices/write"
+      throttle to: 30, within: 1.minute, only: %i[create destroy], name: "billing/invoices/write"
 
       def index
         authorize :invoice, :index?, policy_class: InvoicePolicy
@@ -44,6 +44,32 @@ module RafeloTrials
         raise unless error.code == "resource.conflict"
 
         redirect_after_write(back, errors: { "base" => I18n.t("billing.invoices.conflict") })
+      end
+
+      def destroy
+        authorize :invoice, :destroy?, policy_class: InvoicePolicy
+        id = params[:id].to_s
+        back = index_href
+
+        Rafelo::Core::IdempotencyClaim.call(
+          self, token: params[:token], payload: { "id" => id }, back: back,
+          session_id: Rafelo::Core::Current.session&.id,
+          viewer_id: Rafelo::Core::Current.viewer&.id
+        ) do |idempotency_key|
+          gateway(InvoicesGateway).destroy(id: id, idempotency_key: idempotency_key)
+          request.env["rafelo.audit.upstream_id"] = id
+          redirect_after_write(back, notice: t("billing.invoices.deleted"))
+        end
+      end
+
+      private
+
+      def index_href
+        query = Rafelo::Core::ListQuery.from(params, sort: [])
+        options = {}
+        options[:page] = query.page if query.page > 1
+        options[:per_page] = query.per_page if query.per_page != Rafelo::Core::ListQuery.from({}, sort: []).per_page
+        page_context.urls.route(:billing, :invoices, **options)
       end
     end
   end

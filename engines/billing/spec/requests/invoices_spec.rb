@@ -14,6 +14,14 @@ RSpec.describe "Billing invoices", type: :request do
       ]
     )
   end
+  let(:delete_headers) do
+    auth_headers(
+      grants: [
+        RafeloTrials::Billing::Permissions::INVOICE_READ,
+        RafeloTrials::Billing::Permissions::INVOICE_DELETE
+      ]
+    )
+  end
 
   def stub_invoices(body, query: hash_including({}))
     stub_request(:get, "#{upstream_base_url}/invoices")
@@ -26,6 +34,11 @@ RSpec.describe "Billing invoices", type: :request do
       .to_return(status: status, body: body, headers: { "Content-Type" => "application/json" })
   end
 
+  def stub_delete_invoice(id: "inv_1")
+    stub_request(:delete, "#{upstream_base_url}/invoices/#{id}")
+      .to_return(status: 204, body: "")
+  end
+
   def page_body
     PageMatchers.page_of(response)
   end
@@ -33,6 +46,10 @@ RSpec.describe "Billing invoices", type: :request do
   def form_token(headers, path = "/#{locale}/billing/invoices/new")
     get path, headers: headers
     page_body.dig("props", "meta", "formToken")
+  end
+
+  def index_form_token(headers)
+    form_token(headers, "/#{locale}/billing/invoices")
   end
 
   it "renders the index page contract at the maximum page size" do
@@ -62,7 +79,8 @@ RSpec.describe "Billing invoices", type: :request do
       "customerName" => "Customer 1",
       "status" => "draft",
       "total" => { "minor" => 1250, "currency" => "THB", "exponent" => 2 },
-      "issuedOn" => "2026-01-01"
+      "issuedOn" => "2026-01-01",
+      "deleteHref" => "/#{locale}/billing/invoices/inv_1"
     )
   end
 
@@ -114,6 +132,18 @@ RSpec.describe "Billing invoices", type: :request do
     get "/#{locale}/billing/invoices", headers: headers
 
     expect(page_body.dig("props", "can", "invoice.create", "allowed")).to be(false)
+  end
+
+  it "offers the invoice delete capability only to a viewer with the delete grant" do
+    stub_invoices(fixture.read)
+
+    get "/#{locale}/billing/invoices", headers: delete_headers
+
+    expect(page_body.dig("props", "can", "invoice.delete", "allowed")).to be(true)
+
+    get "/#{locale}/billing/invoices", headers: headers
+
+    expect(page_body.dig("props", "can", "invoice.delete", "allowed")).to be(false)
   end
 
   it "renders the new invoice form contract" do
@@ -191,6 +221,54 @@ RSpec.describe "Billing invoices", type: :request do
     errors = page_body.dig("props", "errors")
     expect(errors["customerName"]).to eq("has already been taken")
     expect(errors["base"]).to eq("is not valid")
+  end
+
+  it "deletes an invoice, returns to the list with 303, and replays without a second call" do
+    stub_invoices(fixture.read)
+    stub_invoices(fixture.read, query: hash_including("page" => "2", "per_page" => "10"))
+    token = index_form_token(delete_headers)
+    stub_delete_invoice
+
+    delete "/#{locale}/billing/invoices/inv_1",
+           params: { token: token, page: 2, per_page: 10 },
+           headers: delete_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to("/#{locale}/billing/invoices?page=2&per_page=10")
+    expect(a_request(:delete, "#{upstream_base_url}/invoices/inv_1")).to have_been_made.once
+    expect(Rafelo::Core::IdempotencyKey.count).to eq(1)
+    event = Rafelo::Core::AuditEvent.where(event: "write", outcome: "success").last
+    expect(event.resource).to eq("rafelo_trials/billing/invoices")
+    expect(event.action).to eq("destroy")
+    expect(event.upstream_id).to eq("inv_1")
+
+    follow_redirect(delete_headers.fetch("Cookie"))
+    expect(page_body.dig("flash", "notice")).to eq("Invoice deleted.")
+
+    delete "/#{locale}/billing/invoices/inv_1",
+           params: { token: token, page: 2, per_page: 10 },
+           headers: delete_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to("/#{locale}/billing/invoices?page=2&per_page=10")
+    expect(a_request(:delete, "#{upstream_base_url}/invoices/inv_1")).to have_been_made.once
+  end
+
+  it "refuses a delete without a form token before calling the upstream" do
+    delete "/#{locale}/billing/invoices/inv_1", headers: delete_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to("/#{locale}/billing/invoices")
+    expect(a_request(:delete, "#{upstream_base_url}/invoices/inv_1")).not_to have_been_made
+  end
+
+  it "refuses delete to a viewer without the delete grant before calling the upstream" do
+    delete "/#{locale}/billing/invoices/inv_1",
+           params: { token: "unused" },
+           headers: write_headers
+
+    expect(response).to have_http_status(:forbidden)
+    expect(a_request(:delete, "#{upstream_base_url}/invoices/inv_1")).not_to have_been_made
   end
 
   it "forbids a viewer without the read grant before calling the upstream" do
