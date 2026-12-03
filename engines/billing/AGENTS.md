@@ -1,0 +1,25 @@
+# Billing module
+
+Read the root AGENTS.md first. This engine is a product module: it owns its
+registry entry, routes, pages, and permissions; it is not a domain engine.
+
+- The registry entry is `engines/billing/config/module.rb`: key `billing`, path
+  `/billing`, permission prefix `billing`, and the navigation metadata (label
+  key `billing.nav.title`, icon `receipt`) (ARCH-06).
+- It depends only on `engines/core` and `engines/design_system` (ARCH-08). A
+  new dependency is a guard change a person approves.
+- Anything another engine needs goes through `engines/billing/app/public/`
+  (Ruby) or `engines/billing/app/frontend/public/` (TypeScript, imported as
+  `@billing/public/...`); everything else is private (ARCH-09).
+- Permissions are the `billing` prefix declared in
+  `engines/billing/config/permissions.yml`; use the generated constants, never
+  string keys (BE-03).
+- Follow the app layering: a page renders one screen, containers own hooks and
+  state, components stay presentational, `domain/` and `forms/` stay
+  framework-free, and every user-facing string lives under
+  `engines/billing/config/locales` (FE-01, OOP-04, CT-08).
+
+The module will own invoices but has no page, controller, gateway, or upstream
+call yet. Its navigation entry resolves when the first index page adds the
+module's `root` route (GEN-02); until then ARCH-06 keeps the entry out of the
+rendered navigation.
