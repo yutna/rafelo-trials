@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 // A fixed viewport keeps the two screenshots independent of font-metric
 // rounding in the bottom whitespace; the catalog still fits in one frame.
-const CATALOG_VIEWPORT = { width: 1280, height: 1750 };
+const CATALOG_VIEWPORT = { width: 1280, height: 1800 };
 test.use({ viewport: CATALOG_VIEWPORT });
 
 async function expectCatalogFits(page: import("@playwright/test").Page) {
