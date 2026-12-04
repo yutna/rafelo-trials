@@ -21,8 +21,11 @@ registry entry, routes, pages, and permissions; it is not a domain engine.
 
 The module's invoice list lives at `/billing` (also `/billing/invoices`), is
 gated by `billing:invoice:read`, and reads `GET /invoices` through
-`RafeloTrials::Billing::InvoicesGateway`. A viewer with
-`billing:invoice:create` can open `/billing/invoices/new` and create through
-`POST /invoices`. A viewer with `billing:invoice:delete` can delete a row after
-the confirmation dialog and `DELETE /invoices/:id`. The module's `root` route
+`RafeloTrials::Billing::InvoicesGateway`. It lists invoice number, customer
+name and email, status, total, and issue date. The email is the flat
+`customer_email` the `GET /invoices` list response carries for every invoice.
+A viewer with `billing:invoice:create` can open `/billing/invoices/new` and
+create through `POST /invoices`. A viewer with `billing:invoice:delete` can
+delete a row after the confirmation dialog and `DELETE /invoices/:id`. The
+module's `root` route
 is what makes its navigation entry resolve (GEN-02, ARCH-06).
