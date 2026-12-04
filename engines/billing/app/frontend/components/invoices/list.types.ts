@@ -1,3 +1,5 @@
+import type { Href } from "@design_system/public";
+
 export type InvoiceListRow = {
   id: string;
   number: string;
@@ -5,4 +7,7 @@ export type InvoiceListRow = {
   status: string;
   total: { minor: number; currency: string; exponent: number };
   issuedOn: string;
+  deleteHref: Href;
 };
+
+export type InvoiceDeleteTarget = Pick<InvoiceListRow, "id" | "number" | "deleteHref">;

@@ -27,6 +27,10 @@ module RafeloTrials
         invoice(parse(response.body).fetch("data"))
       end
 
+      def destroy(id:, idempotency_key:)
+        client.delete("invoices/#{id}", idempotency_key: idempotency_key)
+      end
+
       private
 
       def invoice(row)

@@ -1,7 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import i18next from "i18next";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { InvoiceListRow } from "./list.types";
 
@@ -14,6 +15,7 @@ const invoice: InvoiceListRow = {
   status: "draft",
   total: { minor: 1250, currency: "THB", exponent: 2 },
   issuedOn: "2026-11-12",
+  deleteHref: "/en/billing/invoices/inv_1",
 };
 
 describe("InvoicesList", () => {
@@ -29,6 +31,8 @@ describe("InvoicesList", () => {
               status: "Status",
               total: "Total",
               issued_on: "Issue date",
+              actions: "Actions",
+              delete: "Delete",
               statuses: { draft: "Draft", open: "Open", cancelled: "Cancelled" },
             },
           },
@@ -38,7 +42,14 @@ describe("InvoicesList", () => {
   });
 
   it("renders every requested invoice field in its row", async () => {
-    render(<InvoicesList items={[invoice]} emptyLabel="No invoices yet." />);
+    render(
+      <InvoicesList
+        items={[invoice]}
+        emptyLabel="No invoices yet."
+        canDelete={false}
+        onDeleteRequest={() => undefined}
+      />,
+    );
 
     expect(await screen.findByTestId("billing.invoices.index.list.row.inv_1")).toBeVisible();
     expect(screen.getByTestId("billing.invoices.index.list.cell.inv_1.number")).toHaveTextContent(
@@ -66,6 +77,8 @@ describe("InvoicesList", () => {
           { ...invoice, id: "inv_cancelled", status: "cancelled" },
         ]}
         emptyLabel="No invoices yet."
+        canDelete={false}
+        onDeleteRequest={() => undefined}
       />,
     );
 
@@ -78,10 +91,50 @@ describe("InvoicesList", () => {
   });
 
   it("renders the translated empty state", () => {
-    render(<InvoicesList items={[]} emptyLabel="No invoices yet." />);
+    render(
+      <InvoicesList
+        items={[]}
+        emptyLabel="No invoices yet."
+        canDelete={false}
+        onDeleteRequest={() => undefined}
+      />,
+    );
 
     expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent(
       "No invoices yet.",
     );
+  });
+
+  it("asks to delete a row only when the delete grant allows it", async () => {
+    const onDeleteRequest = vi.fn();
+    const { rerender } = render(
+      <InvoicesList
+        items={[invoice]}
+        emptyLabel="No invoices yet."
+        canDelete={false}
+        onDeleteRequest={onDeleteRequest}
+      />,
+    );
+
+    expect(screen.queryByTestId("billing.invoices.index.list.row.inv_1.delete")).toBeNull();
+
+    rerender(
+      <InvoicesList
+        items={[invoice]}
+        emptyLabel="No invoices yet."
+        canDelete
+        onDeleteRequest={onDeleteRequest}
+      />,
+    );
+
+    await userEvent.click(
+      await screen.findByTestId("billing.invoices.index.list.row.inv_1.delete"),
+    );
+
+    expect(onDeleteRequest).toHaveBeenCalledWith({
+      id: "inv_1",
+      number: "INV-001",
+      deleteHref: "/en/billing/invoices/inv_1",
+    });
   });
 });

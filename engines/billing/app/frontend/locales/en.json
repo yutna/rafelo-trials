@@ -20,6 +20,12 @@
     "pagination": "Invoice pagination",
     "previous": "Previous",
     "next": "Next",
+    "actions": "Actions",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "delete_title": "Delete invoice",
+    "delete_message": "Delete invoice {{number}}? This cannot be undone.",
+    "deleted": "Invoice deleted.",
     "statuses": {
       "open": "Open",
       "draft": "Draft",
