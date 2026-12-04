@@ -29,6 +29,7 @@ type InvoiceRow = {
   id: string;
   number: string;
   customer: string;
+  customerEmail: string;
   status: string;
   total: string;
   issuedOn: string;
@@ -57,6 +58,7 @@ export function InvoicesList({
     id: invoice.id,
     number: invoice.number,
     customer: invoice.customerName,
+    customerEmail: invoice.customerEmail,
     status: statusLabel(t, invoice.status),
     total: formatMoney(invoice.total.minor, invoice.total.currency, invoice.total.exponent, locale),
     issuedOn: formatDate(invoice.issuedOn, locale),
@@ -64,7 +66,22 @@ export function InvoicesList({
   }));
   const columns: DataTableColumn<InvoiceRow>[] = [
     { accessorKey: "number", header: t("invoices.number"), enableSorting: false },
-    { accessorKey: "customer", header: t("invoices.customer"), enableSorting: false },
+    {
+      accessorKey: "customer",
+      header: t("invoices.customer"),
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div>
+          <span className="font-medium">{row.original.customer}</span>
+          <span
+            className="block text-sm text-slate-600"
+            data-testid={`billing.invoices.index.list.cell.${row.original.id}.customer-email`}
+          >
+            {row.original.customerEmail}
+          </span>
+        </div>
+      ),
+    },
     { accessorKey: "status", header: t("invoices.status"), enableSorting: false },
     { accessorKey: "total", header: t("invoices.total"), enableSorting: false },
     { accessorKey: "issuedOn", header: t("invoices.issued_on"), enableSorting: false },
