@@ -1,0 +1,93 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# TS-07: the aggregator fails on each result class it guards and passes on the
+# declared counterpart, against the repository's own workflow and table.
+require "fileutils"
+require "json"
+require "open3"
+require "tmpdir"
+require "yaml"
+
+root = File.expand_path("../..", __dir__)
+script = File.join(root, "script", "ci", "ci_ok")
+cases = 0
+failures = 0
+
+Dir.mktmpdir("rafelo-ci-ok-") do |dir|
+  workflows = File.join(dir, ".github", "workflows")
+  FileUtils.mkdir_p(workflows)
+  workflow_path = File.join(workflows, "ci.yml")
+  FileUtils.cp(File.join(root, ".github", "workflows", "ci.yml"), workflow_path)
+  jobs = YAML.load_file(workflow_path, aliases: true).fetch("jobs").keys - [ "ci-ok" ]
+
+  needs = lambda do |result, overrides = {}|
+    jobs.to_h { |name| [ name, { "result" => result } ] }.merge(overrides)
+  end
+
+  run = lambda do |needs_json:, event: "pull_request", draft: "false", gate: "success", mode: "all", path: dir|
+    Open3.capture2e(
+      script, "--root", path, "--event", event, "--draft", draft, "--gate", gate,
+      "--mode", mode, "--needs", JSON.generate(needs_json)
+    )
+  end
+
+  check = lambda do |description, expected, **options|
+    cases += 1
+    output, status = run.call(**options)
+    passed = expected == :pass ? status.success? : !status.success?
+    unless passed
+      failures += 1
+      warn "ci_ok_canary: #{description}: #{output}"
+    end
+  end
+
+  success = needs.call("success")
+
+  check.call("all jobs success", :pass, needs_json: success)
+  check.call("a failed job", :fail, needs_json: needs.call("success", "lint" => { "result" => "failure" }))
+  check.call("a cancelled job", :fail, needs_json: needs.call("success", "guards" => { "result" => "cancelled" }))
+  check.call("an unconditional job skipped", :fail, needs_json: needs.call("success", "lint" => { "result" => "skipped" }))
+  check.call("a declared job skipped", :pass, needs_json: needs.call("success", "e2e" => { "result" => "skipped" }))
+  check.call("a draft without the gate", :pass, needs_json: needs.call("success", "gate" => { "result" => "skipped" }),
+             draft: "true", gate: "skipped")
+  check.call("a ready pull request without the gate", :fail, needs_json: needs.call("success", "gate" => { "result" => "skipped" }),
+             gate: "skipped")
+  check.call("a merge queue run without the gate", :fail, needs_json: needs.call("success", "gate" => { "result" => "skipped" }),
+             event: "merge_group", gate: "skipped")
+  check.call("a lockfile run without the gate", :pass, needs_json: needs.call("success", "gate" => { "result" => "skipped" }),
+             mode: "lockfile", gate: "skipped")
+  check.call("a lockfile run with a cancelled gate", :fail,
+             needs_json: needs.call("success", "gate" => { "result" => "cancelled" }), mode: "lockfile", gate: "cancelled")
+  check.call("a cancelled gate on push", :fail, needs_json: needs.call("success", "gate" => { "result" => "cancelled" }),
+             event: "push", gate: "cancelled")
+  check.call("a missing need", :fail, needs_json: success.reject { |name, _| name == "lint" })
+  check.call("an extra need", :fail, needs_json: success.merge("stray" => { "result" => "success" }))
+  check.call("a result class other than the four", :fail, needs_json: needs.call("success", "lint" => { "result" => "timed_out" }))
+
+  # A declared job whose own if: drifted is no longer a declared skip.
+  data = YAML.load_file(workflow_path, aliases: true)
+  original = data["jobs"]["e2e"]["if"]
+  data["jobs"]["e2e"]["if"] = "false"
+  File.write(workflow_path, YAML.dump(data))
+  check.call("a declared job whose if: changed", :fail,
+             needs_json: needs.call("success", "e2e" => { "result" => "skipped" }), path: dir)
+  data["jobs"]["e2e"]["if"] = original
+  File.write(workflow_path, YAML.dump(data))
+end
+
+# The JSON is required; an empty one is not a pass.
+cases += 1
+output, status = Open3.capture2e(script, "--root", root, "--event", "push", "--draft", "false",
+                                 "--gate", "success", "--mode", "all")
+if status.success? || !output.include?("--needs is required")
+  failures += 1
+  warn "ci_ok_canary: a missing --needs: #{output}"
+end
+
+if failures.positive?
+  warn "ci_ok_canary: checked #{cases} cases; failures=#{failures}"
+  exit 1
+end
+
+warn "ci_ok_canary: checked #{cases} cases"
