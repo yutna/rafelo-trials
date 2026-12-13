@@ -11,9 +11,11 @@ import { InvoicesIndexScreen } from "./index_screen";
 const props = {
   items: [],
   indexHref: "/en/billing/invoices",
+  newHref: "/en/billing/invoices/new",
   pagination: null,
   meta: { formToken: "token" },
   can: {
+    "invoice.create": { allowed: false, reason: "forbidden" },
     "invoice.delete": { allowed: false, reason: "forbidden" },
   },
 };

@@ -30,7 +30,9 @@ const labels = {
 const statusLabels = {
   draft: "Draft",
   issued: "Issued",
+  open: "Open",
   paid: "Paid",
+  cancelled: "Cancelled",
   void: "Void",
 };
 
