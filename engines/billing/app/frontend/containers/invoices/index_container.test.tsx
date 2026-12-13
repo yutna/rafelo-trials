@@ -9,8 +9,14 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 const inertia = vi.hoisted(() => ({ delete: vi.fn(), get: vi.fn() }));
 
 vi.mock("@inertiajs/react", () => ({
-  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
+  Link: ({
+    href,
+    children,
+    ...props
+  }: { href: string; children: React.ReactNode } & Record<string, unknown>) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
   ),
   router: { delete: inertia.delete, get: inertia.get },
 }));
