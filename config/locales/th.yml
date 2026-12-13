@@ -46,6 +46,8 @@ th:
       search: "ค้นหา"
       open: "เปิด"
       paid: "ชำระแล้ว"
+      draft: "ฉบับร่าง"
+      overdue: "เกินกำหนด"
       archive: "เก็บถาวร"
       delete: "ลบ"
       confirm_title: "ลบรายการหรือไม่"

@@ -5,6 +5,10 @@
   --color-primary-hover: var(--color-indigo-700);
   --color-danger: var(--color-rose-700);
   --color-success: var(--color-emerald-600);
+  --color-success-surface: var(--color-emerald-100);
+  --color-success-foreground: var(--color-emerald-900);
+  --color-warning-surface: var(--color-amber-100);
+  --color-warning-foreground: var(--color-amber-900);
   --color-surface: var(--color-white);
   --color-muted: var(--color-slate-100);
   --color-muted-foreground: var(--color-slate-600);
