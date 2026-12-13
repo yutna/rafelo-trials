@@ -41,6 +41,7 @@ RSpec.describe "Billing invoices", type: :request do
     expect(page.dig("props", "data", "items").first).to include(
       "number" => "INV-1000",
       "customerName" => "Customer 1",
+      "customerEmail" => "customer.1@example.test",
       "status" => "draft",
       "issuedOn" => "2026-01-01",
       "total" => { "minor" => 125_000, "currency" => "THB", "exponent" => 2 }
