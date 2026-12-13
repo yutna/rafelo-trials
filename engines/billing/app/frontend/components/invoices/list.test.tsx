@@ -10,6 +10,7 @@ const invoice = {
   id: "inv_1",
   number: "INV-1000",
   customerName: "Ada",
+  customerEmail: "ada@example.test",
   status: "draft" as const,
   total: { minor: 125000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-15",
@@ -63,6 +64,9 @@ describe("InvoicesList", () => {
     );
     expect(screen.getByTestId("billing.invoices.index.row.inv_1.customer")).toHaveTextContent(
       "Ada",
+    );
+    expect(screen.getByTestId("billing.invoices.index.row.inv_1.customer-email")).toHaveTextContent(
+      "ada@example.test",
     );
     expect(screen.getByTestId("billing.invoices.index.row.inv_1.status")).toHaveTextContent(
       "Draft",

@@ -6,6 +6,7 @@ const invoiceSchema = z.object({
   id: z.string(),
   number: z.string(),
   customerName: z.string(),
+  customerEmail: z.string(),
   status: z.enum(["draft", "issued", "paid", "void", "open", "cancelled"]),
   total: moneySchema,
   issuedOn: z.iso.date(),

@@ -71,6 +71,7 @@ RSpec.describe "Billing invoices", type: :request do
     expect(page.dig("props", "data", "items").first).to include(
       "number" => "INV-1000",
       "customerName" => "Ada",
+      "customerEmail" => "ada@example.test",
       "status" => "draft",
       "issuedOn" => "2026-01-01",
       "deleteHref" => "/#{locale}/billing/invoices/inv_1",

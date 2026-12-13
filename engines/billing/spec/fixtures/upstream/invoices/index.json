@@ -7,6 +7,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "draft",
       "total_minor": 125000,
       "currency": "THB",
@@ -19,6 +20,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "issued",
       "total_minor": 125373,
       "currency": "THB",
@@ -31,6 +33,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "paid",
       "total_minor": 125746,
       "currency": "THB",
@@ -43,6 +46,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "void",
       "total_minor": 126119,
       "currency": "THB",
@@ -55,6 +59,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "draft",
       "total_minor": 126492,
       "currency": "THB",
@@ -67,6 +72,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "issued",
       "total_minor": 126865,
       "currency": "THB",
@@ -79,6 +85,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "paid",
       "total_minor": 127238,
       "currency": "THB",
@@ -91,6 +98,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "void",
       "total_minor": 127611,
       "currency": "THB",
@@ -103,6 +111,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "draft",
       "total_minor": 127984,
       "currency": "THB",
@@ -115,6 +124,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "issued",
       "total_minor": 128357,
       "currency": "THB",
@@ -127,6 +137,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "paid",
       "total_minor": 128730,
       "currency": "THB",
@@ -139,6 +150,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "void",
       "total_minor": 129103,
       "currency": "THB",
@@ -151,6 +163,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "draft",
       "total_minor": 129476,
       "currency": "THB",
@@ -163,6 +176,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "issued",
       "total_minor": 129849,
       "currency": "THB",
@@ -175,6 +189,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "paid",
       "total_minor": 130222,
       "currency": "THB",
@@ -187,6 +202,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "void",
       "total_minor": 130595,
       "currency": "THB",
@@ -199,6 +215,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "draft",
       "total_minor": 130968,
       "currency": "THB",
@@ -211,6 +228,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "issued",
       "total_minor": 131341,
       "currency": "THB",
@@ -223,6 +241,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "paid",
       "total_minor": 131714,
       "currency": "THB",
@@ -235,6 +254,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "void",
       "total_minor": 132087,
       "currency": "THB",
@@ -247,6 +267,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "draft",
       "total_minor": 132460,
       "currency": "THB",
@@ -259,6 +280,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "issued",
       "total_minor": 132833,
       "currency": "THB",
@@ -271,6 +293,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "paid",
       "total_minor": 133206,
       "currency": "THB",
@@ -283,6 +306,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "void",
       "total_minor": 133579,
       "currency": "THB",
@@ -295,6 +319,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "draft",
       "total_minor": 133952,
       "currency": "THB",
@@ -307,6 +332,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "issued",
       "total_minor": 134325,
       "currency": "THB",
@@ -319,6 +345,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "paid",
       "total_minor": 134698,
       "currency": "THB",
@@ -331,6 +358,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "void",
       "total_minor": 135071,
       "currency": "THB",
@@ -343,6 +371,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "draft",
       "total_minor": 135444,
       "currency": "THB",
@@ -355,6 +384,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "issued",
       "total_minor": 135817,
       "currency": "THB",
@@ -367,6 +397,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "paid",
       "total_minor": 136190,
       "currency": "THB",
@@ -379,6 +410,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "void",
       "total_minor": 136563,
       "currency": "THB",
@@ -391,6 +423,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "draft",
       "total_minor": 136936,
       "currency": "THB",
@@ -403,6 +436,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "issued",
       "total_minor": 137309,
       "currency": "THB",
@@ -415,6 +449,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "paid",
       "total_minor": 137682,
       "currency": "THB",
@@ -427,6 +462,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "void",
       "total_minor": 138055,
       "currency": "THB",
@@ -439,6 +475,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "draft",
       "total_minor": 138428,
       "currency": "THB",
@@ -451,6 +488,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "issued",
       "total_minor": 138801,
       "currency": "THB",
@@ -463,6 +501,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "paid",
       "total_minor": 139174,
       "currency": "THB",
@@ -475,6 +514,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "void",
       "total_minor": 139547,
       "currency": "THB",
@@ -487,6 +527,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "draft",
       "total_minor": 139920,
       "currency": "THB",
@@ -499,6 +540,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "issued",
       "total_minor": 140293,
       "currency": "THB",
@@ -511,6 +553,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "paid",
       "total_minor": 140666,
       "currency": "THB",
@@ -523,6 +566,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "void",
       "total_minor": 141039,
       "currency": "THB",
@@ -535,6 +579,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "draft",
       "total_minor": 141412,
       "currency": "THB",
@@ -547,6 +592,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "issued",
       "total_minor": 141785,
       "currency": "THB",
@@ -559,6 +605,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "paid",
       "total_minor": 142158,
       "currency": "THB",
@@ -571,6 +618,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "void",
       "total_minor": 142531,
       "currency": "THB",
@@ -583,6 +631,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "draft",
       "total_minor": 142904,
       "currency": "THB",
@@ -595,6 +644,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "issued",
       "total_minor": 143277,
       "currency": "THB",
@@ -607,6 +657,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "paid",
       "total_minor": 143650,
       "currency": "THB",
@@ -619,6 +670,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "void",
       "total_minor": 144023,
       "currency": "THB",
@@ -631,6 +683,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "draft",
       "total_minor": 144396,
       "currency": "THB",
@@ -643,6 +696,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "issued",
       "total_minor": 144769,
       "currency": "THB",
@@ -655,6 +709,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "paid",
       "total_minor": 145142,
       "currency": "THB",
@@ -667,6 +722,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "void",
       "total_minor": 145515,
       "currency": "THB",
@@ -679,6 +735,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "draft",
       "total_minor": 145888,
       "currency": "THB",
@@ -691,6 +748,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "issued",
       "total_minor": 146261,
       "currency": "THB",
@@ -703,6 +761,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "paid",
       "total_minor": 146634,
       "currency": "THB",
@@ -715,6 +774,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "void",
       "total_minor": 147007,
       "currency": "THB",
@@ -727,6 +787,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "draft",
       "total_minor": 147380,
       "currency": "THB",
@@ -739,6 +800,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "issued",
       "total_minor": 147753,
       "currency": "THB",
@@ -751,6 +813,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "paid",
       "total_minor": 148126,
       "currency": "THB",
@@ -763,6 +826,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "void",
       "total_minor": 148499,
       "currency": "THB",
@@ -775,6 +839,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "draft",
       "total_minor": 148872,
       "currency": "THB",
@@ -787,6 +852,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "issued",
       "total_minor": 149245,
       "currency": "THB",
@@ -799,6 +865,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "paid",
       "total_minor": 149618,
       "currency": "THB",
@@ -811,6 +878,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "void",
       "total_minor": 149991,
       "currency": "THB",
@@ -823,6 +891,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "draft",
       "total_minor": 150364,
       "currency": "THB",
@@ -835,6 +904,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "issued",
       "total_minor": 150737,
       "currency": "THB",
@@ -847,6 +917,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "paid",
       "total_minor": 151110,
       "currency": "THB",
@@ -859,6 +930,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "void",
       "total_minor": 151483,
       "currency": "THB",
@@ -871,6 +943,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "draft",
       "total_minor": 151856,
       "currency": "THB",
@@ -883,6 +956,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "issued",
       "total_minor": 152229,
       "currency": "THB",
@@ -895,6 +969,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "paid",
       "total_minor": 152602,
       "currency": "THB",
@@ -907,6 +982,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "void",
       "total_minor": 152975,
       "currency": "THB",
@@ -919,6 +995,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "draft",
       "total_minor": 153348,
       "currency": "THB",
@@ -931,6 +1008,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "issued",
       "total_minor": 153721,
       "currency": "THB",
@@ -943,6 +1021,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "paid",
       "total_minor": 154094,
       "currency": "THB",
@@ -955,6 +1034,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "void",
       "total_minor": 154467,
       "currency": "THB",
@@ -967,6 +1047,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "draft",
       "total_minor": 154840,
       "currency": "THB",
@@ -979,6 +1060,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "issued",
       "total_minor": 155213,
       "currency": "THB",
@@ -991,6 +1073,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "paid",
       "total_minor": 155586,
       "currency": "THB",
@@ -1003,6 +1086,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "void",
       "total_minor": 155959,
       "currency": "THB",
@@ -1015,6 +1099,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "draft",
       "total_minor": 156332,
       "currency": "THB",
@@ -1027,6 +1112,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "issued",
       "total_minor": 156705,
       "currency": "THB",
@@ -1039,6 +1125,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "paid",
       "total_minor": 157078,
       "currency": "THB",
@@ -1051,6 +1138,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "void",
       "total_minor": 157451,
       "currency": "THB",
@@ -1063,6 +1151,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "draft",
       "total_minor": 157824,
       "currency": "THB",
@@ -1075,6 +1164,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "issued",
       "total_minor": 158197,
       "currency": "THB",
@@ -1087,6 +1177,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "paid",
       "total_minor": 158570,
       "currency": "THB",
@@ -1099,6 +1190,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "void",
       "total_minor": 158943,
       "currency": "THB",
@@ -1111,6 +1203,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "draft",
       "total_minor": 159316,
       "currency": "THB",
@@ -1123,6 +1216,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "issued",
       "total_minor": 159689,
       "currency": "THB",
@@ -1135,6 +1229,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "paid",
       "total_minor": 160062,
       "currency": "THB",
@@ -1147,6 +1242,7 @@
         "id": "1",
         "name": "Ada"
       },
+      "customer_email": "ada@example.test",
       "status": "void",
       "total_minor": 160435,
       "currency": "THB",
@@ -1159,6 +1255,7 @@
         "id": "2",
         "name": "Grace"
       },
+      "customer_email": "grace@example.test",
       "status": "draft",
       "total_minor": 160808,
       "currency": "THB",
@@ -1171,6 +1268,7 @@
         "id": "3",
         "name": "Linus"
       },
+      "customer_email": "linus@example.test",
       "status": "issued",
       "total_minor": 161181,
       "currency": "THB",
@@ -1183,6 +1281,7 @@
         "id": "4",
         "name": "Margaret"
       },
+      "customer_email": "margaret@example.test",
       "status": "paid",
       "total_minor": 161554,
       "currency": "THB",
@@ -1195,6 +1294,7 @@
         "id": "5",
         "name": "Ken"
       },
+      "customer_email": "ken@example.test",
       "status": "void",
       "total_minor": 161927,
       "currency": "THB",
