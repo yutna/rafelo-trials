@@ -1,0 +1,1207 @@
+{
+  "items": [
+    {
+      "id": "invoice-1",
+      "number": "INV-1000",
+      "customer": {
+        "id": "customer-1",
+        "name": "Customer 1"
+      },
+      "status": "draft",
+      "total_minor": 125000,
+      "currency": "THB",
+      "issued_on": "2026-01-01"
+    },
+    {
+      "id": "invoice-2",
+      "number": "INV-1001",
+      "customer": {
+        "id": "customer-2",
+        "name": "Customer 2"
+      },
+      "status": "issued",
+      "total_minor": 125100,
+      "currency": "THB",
+      "issued_on": "2026-01-02"
+    },
+    {
+      "id": "invoice-3",
+      "number": "INV-1002",
+      "customer": {
+        "id": "customer-3",
+        "name": "Customer 3"
+      },
+      "status": "paid",
+      "total_minor": 125200,
+      "currency": "THB",
+      "issued_on": "2026-01-03"
+    },
+    {
+      "id": "invoice-4",
+      "number": "INV-1003",
+      "customer": {
+        "id": "customer-4",
+        "name": "Customer 4"
+      },
+      "status": "void",
+      "total_minor": 125300,
+      "currency": "THB",
+      "issued_on": "2026-01-04"
+    },
+    {
+      "id": "invoice-5",
+      "number": "INV-1004",
+      "customer": {
+        "id": "customer-5",
+        "name": "Customer 5"
+      },
+      "status": "draft",
+      "total_minor": 125400,
+      "currency": "THB",
+      "issued_on": "2026-01-05"
+    },
+    {
+      "id": "invoice-6",
+      "number": "INV-1005",
+      "customer": {
+        "id": "customer-6",
+        "name": "Customer 6"
+      },
+      "status": "issued",
+      "total_minor": 125500,
+      "currency": "THB",
+      "issued_on": "2026-01-06"
+    },
+    {
+      "id": "invoice-7",
+      "number": "INV-1006",
+      "customer": {
+        "id": "customer-7",
+        "name": "Customer 7"
+      },
+      "status": "paid",
+      "total_minor": 125600,
+      "currency": "THB",
+      "issued_on": "2026-01-07"
+    },
+    {
+      "id": "invoice-8",
+      "number": "INV-1007",
+      "customer": {
+        "id": "customer-8",
+        "name": "Customer 8"
+      },
+      "status": "void",
+      "total_minor": 125700,
+      "currency": "THB",
+      "issued_on": "2026-01-08"
+    },
+    {
+      "id": "invoice-9",
+      "number": "INV-1008",
+      "customer": {
+        "id": "customer-9",
+        "name": "Customer 9"
+      },
+      "status": "draft",
+      "total_minor": 125800,
+      "currency": "THB",
+      "issued_on": "2026-01-09"
+    },
+    {
+      "id": "invoice-10",
+      "number": "INV-1009",
+      "customer": {
+        "id": "customer-10",
+        "name": "Customer 10"
+      },
+      "status": "issued",
+      "total_minor": 125900,
+      "currency": "THB",
+      "issued_on": "2026-01-10"
+    },
+    {
+      "id": "invoice-11",
+      "number": "INV-1010",
+      "customer": {
+        "id": "customer-11",
+        "name": "Customer 11"
+      },
+      "status": "paid",
+      "total_minor": 126000,
+      "currency": "THB",
+      "issued_on": "2026-01-11"
+    },
+    {
+      "id": "invoice-12",
+      "number": "INV-1011",
+      "customer": {
+        "id": "customer-12",
+        "name": "Customer 12"
+      },
+      "status": "void",
+      "total_minor": 126100,
+      "currency": "THB",
+      "issued_on": "2026-01-12"
+    },
+    {
+      "id": "invoice-13",
+      "number": "INV-1012",
+      "customer": {
+        "id": "customer-13",
+        "name": "Customer 13"
+      },
+      "status": "draft",
+      "total_minor": 126200,
+      "currency": "THB",
+      "issued_on": "2026-01-13"
+    },
+    {
+      "id": "invoice-14",
+      "number": "INV-1013",
+      "customer": {
+        "id": "customer-14",
+        "name": "Customer 14"
+      },
+      "status": "issued",
+      "total_minor": 126300,
+      "currency": "THB",
+      "issued_on": "2026-01-14"
+    },
+    {
+      "id": "invoice-15",
+      "number": "INV-1014",
+      "customer": {
+        "id": "customer-15",
+        "name": "Customer 15"
+      },
+      "status": "paid",
+      "total_minor": 126400,
+      "currency": "THB",
+      "issued_on": "2026-01-15"
+    },
+    {
+      "id": "invoice-16",
+      "number": "INV-1015",
+      "customer": {
+        "id": "customer-16",
+        "name": "Customer 16"
+      },
+      "status": "void",
+      "total_minor": 126500,
+      "currency": "THB",
+      "issued_on": "2026-01-16"
+    },
+    {
+      "id": "invoice-17",
+      "number": "INV-1016",
+      "customer": {
+        "id": "customer-17",
+        "name": "Customer 17"
+      },
+      "status": "draft",
+      "total_minor": 126600,
+      "currency": "THB",
+      "issued_on": "2026-01-17"
+    },
+    {
+      "id": "invoice-18",
+      "number": "INV-1017",
+      "customer": {
+        "id": "customer-18",
+        "name": "Customer 18"
+      },
+      "status": "issued",
+      "total_minor": 126700,
+      "currency": "THB",
+      "issued_on": "2026-01-18"
+    },
+    {
+      "id": "invoice-19",
+      "number": "INV-1018",
+      "customer": {
+        "id": "customer-19",
+        "name": "Customer 19"
+      },
+      "status": "paid",
+      "total_minor": 126800,
+      "currency": "THB",
+      "issued_on": "2026-01-19"
+    },
+    {
+      "id": "invoice-20",
+      "number": "INV-1019",
+      "customer": {
+        "id": "customer-20",
+        "name": "Customer 20"
+      },
+      "status": "void",
+      "total_minor": 126900,
+      "currency": "THB",
+      "issued_on": "2026-01-20"
+    },
+    {
+      "id": "invoice-21",
+      "number": "INV-1020",
+      "customer": {
+        "id": "customer-21",
+        "name": "Customer 21"
+      },
+      "status": "draft",
+      "total_minor": 127000,
+      "currency": "THB",
+      "issued_on": "2026-01-21"
+    },
+    {
+      "id": "invoice-22",
+      "number": "INV-1021",
+      "customer": {
+        "id": "customer-22",
+        "name": "Customer 22"
+      },
+      "status": "issued",
+      "total_minor": 127100,
+      "currency": "THB",
+      "issued_on": "2026-01-22"
+    },
+    {
+      "id": "invoice-23",
+      "number": "INV-1022",
+      "customer": {
+        "id": "customer-23",
+        "name": "Customer 23"
+      },
+      "status": "paid",
+      "total_minor": 127200,
+      "currency": "THB",
+      "issued_on": "2026-01-23"
+    },
+    {
+      "id": "invoice-24",
+      "number": "INV-1023",
+      "customer": {
+        "id": "customer-24",
+        "name": "Customer 24"
+      },
+      "status": "void",
+      "total_minor": 127300,
+      "currency": "THB",
+      "issued_on": "2026-01-24"
+    },
+    {
+      "id": "invoice-25",
+      "number": "INV-1024",
+      "customer": {
+        "id": "customer-25",
+        "name": "Customer 25"
+      },
+      "status": "draft",
+      "total_minor": 127400,
+      "currency": "THB",
+      "issued_on": "2026-01-25"
+    },
+    {
+      "id": "invoice-26",
+      "number": "INV-1025",
+      "customer": {
+        "id": "customer-26",
+        "name": "Customer 26"
+      },
+      "status": "issued",
+      "total_minor": 127500,
+      "currency": "THB",
+      "issued_on": "2026-01-26"
+    },
+    {
+      "id": "invoice-27",
+      "number": "INV-1026",
+      "customer": {
+        "id": "customer-27",
+        "name": "Customer 27"
+      },
+      "status": "paid",
+      "total_minor": 127600,
+      "currency": "THB",
+      "issued_on": "2026-01-27"
+    },
+    {
+      "id": "invoice-28",
+      "number": "INV-1027",
+      "customer": {
+        "id": "customer-28",
+        "name": "Customer 28"
+      },
+      "status": "void",
+      "total_minor": 127700,
+      "currency": "THB",
+      "issued_on": "2026-01-28"
+    },
+    {
+      "id": "invoice-29",
+      "number": "INV-1028",
+      "customer": {
+        "id": "customer-29",
+        "name": "Customer 29"
+      },
+      "status": "draft",
+      "total_minor": 127800,
+      "currency": "THB",
+      "issued_on": "2026-01-01"
+    },
+    {
+      "id": "invoice-30",
+      "number": "INV-1029",
+      "customer": {
+        "id": "customer-30",
+        "name": "Customer 30"
+      },
+      "status": "issued",
+      "total_minor": 127900,
+      "currency": "THB",
+      "issued_on": "2026-01-02"
+    },
+    {
+      "id": "invoice-31",
+      "number": "INV-1030",
+      "customer": {
+        "id": "customer-31",
+        "name": "Customer 31"
+      },
+      "status": "paid",
+      "total_minor": 128000,
+      "currency": "THB",
+      "issued_on": "2026-01-03"
+    },
+    {
+      "id": "invoice-32",
+      "number": "INV-1031",
+      "customer": {
+        "id": "customer-32",
+        "name": "Customer 32"
+      },
+      "status": "void",
+      "total_minor": 128100,
+      "currency": "THB",
+      "issued_on": "2026-01-04"
+    },
+    {
+      "id": "invoice-33",
+      "number": "INV-1032",
+      "customer": {
+        "id": "customer-33",
+        "name": "Customer 33"
+      },
+      "status": "draft",
+      "total_minor": 128200,
+      "currency": "THB",
+      "issued_on": "2026-01-05"
+    },
+    {
+      "id": "invoice-34",
+      "number": "INV-1033",
+      "customer": {
+        "id": "customer-34",
+        "name": "Customer 34"
+      },
+      "status": "issued",
+      "total_minor": 128300,
+      "currency": "THB",
+      "issued_on": "2026-01-06"
+    },
+    {
+      "id": "invoice-35",
+      "number": "INV-1034",
+      "customer": {
+        "id": "customer-35",
+        "name": "Customer 35"
+      },
+      "status": "paid",
+      "total_minor": 128400,
+      "currency": "THB",
+      "issued_on": "2026-01-07"
+    },
+    {
+      "id": "invoice-36",
+      "number": "INV-1035",
+      "customer": {
+        "id": "customer-36",
+        "name": "Customer 36"
+      },
+      "status": "void",
+      "total_minor": 128500,
+      "currency": "THB",
+      "issued_on": "2026-01-08"
+    },
+    {
+      "id": "invoice-37",
+      "number": "INV-1036",
+      "customer": {
+        "id": "customer-37",
+        "name": "Customer 37"
+      },
+      "status": "draft",
+      "total_minor": 128600,
+      "currency": "THB",
+      "issued_on": "2026-01-09"
+    },
+    {
+      "id": "invoice-38",
+      "number": "INV-1037",
+      "customer": {
+        "id": "customer-38",
+        "name": "Customer 38"
+      },
+      "status": "issued",
+      "total_minor": 128700,
+      "currency": "THB",
+      "issued_on": "2026-01-10"
+    },
+    {
+      "id": "invoice-39",
+      "number": "INV-1038",
+      "customer": {
+        "id": "customer-39",
+        "name": "Customer 39"
+      },
+      "status": "paid",
+      "total_minor": 128800,
+      "currency": "THB",
+      "issued_on": "2026-01-11"
+    },
+    {
+      "id": "invoice-40",
+      "number": "INV-1039",
+      "customer": {
+        "id": "customer-40",
+        "name": "Customer 40"
+      },
+      "status": "void",
+      "total_minor": 128900,
+      "currency": "THB",
+      "issued_on": "2026-01-12"
+    },
+    {
+      "id": "invoice-41",
+      "number": "INV-1040",
+      "customer": {
+        "id": "customer-41",
+        "name": "Customer 41"
+      },
+      "status": "draft",
+      "total_minor": 129000,
+      "currency": "THB",
+      "issued_on": "2026-01-13"
+    },
+    {
+      "id": "invoice-42",
+      "number": "INV-1041",
+      "customer": {
+        "id": "customer-42",
+        "name": "Customer 42"
+      },
+      "status": "issued",
+      "total_minor": 129100,
+      "currency": "THB",
+      "issued_on": "2026-01-14"
+    },
+    {
+      "id": "invoice-43",
+      "number": "INV-1042",
+      "customer": {
+        "id": "customer-43",
+        "name": "Customer 43"
+      },
+      "status": "paid",
+      "total_minor": 129200,
+      "currency": "THB",
+      "issued_on": "2026-01-15"
+    },
+    {
+      "id": "invoice-44",
+      "number": "INV-1043",
+      "customer": {
+        "id": "customer-44",
+        "name": "Customer 44"
+      },
+      "status": "void",
+      "total_minor": 129300,
+      "currency": "THB",
+      "issued_on": "2026-01-16"
+    },
+    {
+      "id": "invoice-45",
+      "number": "INV-1044",
+      "customer": {
+        "id": "customer-45",
+        "name": "Customer 45"
+      },
+      "status": "draft",
+      "total_minor": 129400,
+      "currency": "THB",
+      "issued_on": "2026-01-17"
+    },
+    {
+      "id": "invoice-46",
+      "number": "INV-1045",
+      "customer": {
+        "id": "customer-46",
+        "name": "Customer 46"
+      },
+      "status": "issued",
+      "total_minor": 129500,
+      "currency": "THB",
+      "issued_on": "2026-01-18"
+    },
+    {
+      "id": "invoice-47",
+      "number": "INV-1046",
+      "customer": {
+        "id": "customer-47",
+        "name": "Customer 47"
+      },
+      "status": "paid",
+      "total_minor": 129600,
+      "currency": "THB",
+      "issued_on": "2026-01-19"
+    },
+    {
+      "id": "invoice-48",
+      "number": "INV-1047",
+      "customer": {
+        "id": "customer-48",
+        "name": "Customer 48"
+      },
+      "status": "void",
+      "total_minor": 129700,
+      "currency": "THB",
+      "issued_on": "2026-01-20"
+    },
+    {
+      "id": "invoice-49",
+      "number": "INV-1048",
+      "customer": {
+        "id": "customer-49",
+        "name": "Customer 49"
+      },
+      "status": "draft",
+      "total_minor": 129800,
+      "currency": "THB",
+      "issued_on": "2026-01-21"
+    },
+    {
+      "id": "invoice-50",
+      "number": "INV-1049",
+      "customer": {
+        "id": "customer-50",
+        "name": "Customer 50"
+      },
+      "status": "issued",
+      "total_minor": 129900,
+      "currency": "THB",
+      "issued_on": "2026-01-22"
+    },
+    {
+      "id": "invoice-51",
+      "number": "INV-1050",
+      "customer": {
+        "id": "customer-51",
+        "name": "Customer 51"
+      },
+      "status": "paid",
+      "total_minor": 130000,
+      "currency": "THB",
+      "issued_on": "2026-01-23"
+    },
+    {
+      "id": "invoice-52",
+      "number": "INV-1051",
+      "customer": {
+        "id": "customer-52",
+        "name": "Customer 52"
+      },
+      "status": "void",
+      "total_minor": 130100,
+      "currency": "THB",
+      "issued_on": "2026-01-24"
+    },
+    {
+      "id": "invoice-53",
+      "number": "INV-1052",
+      "customer": {
+        "id": "customer-53",
+        "name": "Customer 53"
+      },
+      "status": "draft",
+      "total_minor": 130200,
+      "currency": "THB",
+      "issued_on": "2026-01-25"
+    },
+    {
+      "id": "invoice-54",
+      "number": "INV-1053",
+      "customer": {
+        "id": "customer-54",
+        "name": "Customer 54"
+      },
+      "status": "issued",
+      "total_minor": 130300,
+      "currency": "THB",
+      "issued_on": "2026-01-26"
+    },
+    {
+      "id": "invoice-55",
+      "number": "INV-1054",
+      "customer": {
+        "id": "customer-55",
+        "name": "Customer 55"
+      },
+      "status": "paid",
+      "total_minor": 130400,
+      "currency": "THB",
+      "issued_on": "2026-01-27"
+    },
+    {
+      "id": "invoice-56",
+      "number": "INV-1055",
+      "customer": {
+        "id": "customer-56",
+        "name": "Customer 56"
+      },
+      "status": "void",
+      "total_minor": 130500,
+      "currency": "THB",
+      "issued_on": "2026-01-28"
+    },
+    {
+      "id": "invoice-57",
+      "number": "INV-1056",
+      "customer": {
+        "id": "customer-57",
+        "name": "Customer 57"
+      },
+      "status": "draft",
+      "total_minor": 130600,
+      "currency": "THB",
+      "issued_on": "2026-01-01"
+    },
+    {
+      "id": "invoice-58",
+      "number": "INV-1057",
+      "customer": {
+        "id": "customer-58",
+        "name": "Customer 58"
+      },
+      "status": "issued",
+      "total_minor": 130700,
+      "currency": "THB",
+      "issued_on": "2026-01-02"
+    },
+    {
+      "id": "invoice-59",
+      "number": "INV-1058",
+      "customer": {
+        "id": "customer-59",
+        "name": "Customer 59"
+      },
+      "status": "paid",
+      "total_minor": 130800,
+      "currency": "THB",
+      "issued_on": "2026-01-03"
+    },
+    {
+      "id": "invoice-60",
+      "number": "INV-1059",
+      "customer": {
+        "id": "customer-60",
+        "name": "Customer 60"
+      },
+      "status": "void",
+      "total_minor": 130900,
+      "currency": "THB",
+      "issued_on": "2026-01-04"
+    },
+    {
+      "id": "invoice-61",
+      "number": "INV-1060",
+      "customer": {
+        "id": "customer-61",
+        "name": "Customer 61"
+      },
+      "status": "draft",
+      "total_minor": 131000,
+      "currency": "THB",
+      "issued_on": "2026-01-05"
+    },
+    {
+      "id": "invoice-62",
+      "number": "INV-1061",
+      "customer": {
+        "id": "customer-62",
+        "name": "Customer 62"
+      },
+      "status": "issued",
+      "total_minor": 131100,
+      "currency": "THB",
+      "issued_on": "2026-01-06"
+    },
+    {
+      "id": "invoice-63",
+      "number": "INV-1062",
+      "customer": {
+        "id": "customer-63",
+        "name": "Customer 63"
+      },
+      "status": "paid",
+      "total_minor": 131200,
+      "currency": "THB",
+      "issued_on": "2026-01-07"
+    },
+    {
+      "id": "invoice-64",
+      "number": "INV-1063",
+      "customer": {
+        "id": "customer-64",
+        "name": "Customer 64"
+      },
+      "status": "void",
+      "total_minor": 131300,
+      "currency": "THB",
+      "issued_on": "2026-01-08"
+    },
+    {
+      "id": "invoice-65",
+      "number": "INV-1064",
+      "customer": {
+        "id": "customer-65",
+        "name": "Customer 65"
+      },
+      "status": "draft",
+      "total_minor": 131400,
+      "currency": "THB",
+      "issued_on": "2026-01-09"
+    },
+    {
+      "id": "invoice-66",
+      "number": "INV-1065",
+      "customer": {
+        "id": "customer-66",
+        "name": "Customer 66"
+      },
+      "status": "issued",
+      "total_minor": 131500,
+      "currency": "THB",
+      "issued_on": "2026-01-10"
+    },
+    {
+      "id": "invoice-67",
+      "number": "INV-1066",
+      "customer": {
+        "id": "customer-67",
+        "name": "Customer 67"
+      },
+      "status": "paid",
+      "total_minor": 131600,
+      "currency": "THB",
+      "issued_on": "2026-01-11"
+    },
+    {
+      "id": "invoice-68",
+      "number": "INV-1067",
+      "customer": {
+        "id": "customer-68",
+        "name": "Customer 68"
+      },
+      "status": "void",
+      "total_minor": 131700,
+      "currency": "THB",
+      "issued_on": "2026-01-12"
+    },
+    {
+      "id": "invoice-69",
+      "number": "INV-1068",
+      "customer": {
+        "id": "customer-69",
+        "name": "Customer 69"
+      },
+      "status": "draft",
+      "total_minor": 131800,
+      "currency": "THB",
+      "issued_on": "2026-01-13"
+    },
+    {
+      "id": "invoice-70",
+      "number": "INV-1069",
+      "customer": {
+        "id": "customer-70",
+        "name": "Customer 70"
+      },
+      "status": "issued",
+      "total_minor": 131900,
+      "currency": "THB",
+      "issued_on": "2026-01-14"
+    },
+    {
+      "id": "invoice-71",
+      "number": "INV-1070",
+      "customer": {
+        "id": "customer-71",
+        "name": "Customer 71"
+      },
+      "status": "paid",
+      "total_minor": 132000,
+      "currency": "THB",
+      "issued_on": "2026-01-15"
+    },
+    {
+      "id": "invoice-72",
+      "number": "INV-1071",
+      "customer": {
+        "id": "customer-72",
+        "name": "Customer 72"
+      },
+      "status": "void",
+      "total_minor": 132100,
+      "currency": "THB",
+      "issued_on": "2026-01-16"
+    },
+    {
+      "id": "invoice-73",
+      "number": "INV-1072",
+      "customer": {
+        "id": "customer-73",
+        "name": "Customer 73"
+      },
+      "status": "draft",
+      "total_minor": 132200,
+      "currency": "THB",
+      "issued_on": "2026-01-17"
+    },
+    {
+      "id": "invoice-74",
+      "number": "INV-1073",
+      "customer": {
+        "id": "customer-74",
+        "name": "Customer 74"
+      },
+      "status": "issued",
+      "total_minor": 132300,
+      "currency": "THB",
+      "issued_on": "2026-01-18"
+    },
+    {
+      "id": "invoice-75",
+      "number": "INV-1074",
+      "customer": {
+        "id": "customer-75",
+        "name": "Customer 75"
+      },
+      "status": "paid",
+      "total_minor": 132400,
+      "currency": "THB",
+      "issued_on": "2026-01-19"
+    },
+    {
+      "id": "invoice-76",
+      "number": "INV-1075",
+      "customer": {
+        "id": "customer-76",
+        "name": "Customer 76"
+      },
+      "status": "void",
+      "total_minor": 132500,
+      "currency": "THB",
+      "issued_on": "2026-01-20"
+    },
+    {
+      "id": "invoice-77",
+      "number": "INV-1076",
+      "customer": {
+        "id": "customer-77",
+        "name": "Customer 77"
+      },
+      "status": "draft",
+      "total_minor": 132600,
+      "currency": "THB",
+      "issued_on": "2026-01-21"
+    },
+    {
+      "id": "invoice-78",
+      "number": "INV-1077",
+      "customer": {
+        "id": "customer-78",
+        "name": "Customer 78"
+      },
+      "status": "issued",
+      "total_minor": 132700,
+      "currency": "THB",
+      "issued_on": "2026-01-22"
+    },
+    {
+      "id": "invoice-79",
+      "number": "INV-1078",
+      "customer": {
+        "id": "customer-79",
+        "name": "Customer 79"
+      },
+      "status": "paid",
+      "total_minor": 132800,
+      "currency": "THB",
+      "issued_on": "2026-01-23"
+    },
+    {
+      "id": "invoice-80",
+      "number": "INV-1079",
+      "customer": {
+        "id": "customer-80",
+        "name": "Customer 80"
+      },
+      "status": "void",
+      "total_minor": 132900,
+      "currency": "THB",
+      "issued_on": "2026-01-24"
+    },
+    {
+      "id": "invoice-81",
+      "number": "INV-1080",
+      "customer": {
+        "id": "customer-81",
+        "name": "Customer 81"
+      },
+      "status": "draft",
+      "total_minor": 133000,
+      "currency": "THB",
+      "issued_on": "2026-01-25"
+    },
+    {
+      "id": "invoice-82",
+      "number": "INV-1081",
+      "customer": {
+        "id": "customer-82",
+        "name": "Customer 82"
+      },
+      "status": "issued",
+      "total_minor": 133100,
+      "currency": "THB",
+      "issued_on": "2026-01-26"
+    },
+    {
+      "id": "invoice-83",
+      "number": "INV-1082",
+      "customer": {
+        "id": "customer-83",
+        "name": "Customer 83"
+      },
+      "status": "paid",
+      "total_minor": 133200,
+      "currency": "THB",
+      "issued_on": "2026-01-27"
+    },
+    {
+      "id": "invoice-84",
+      "number": "INV-1083",
+      "customer": {
+        "id": "customer-84",
+        "name": "Customer 84"
+      },
+      "status": "void",
+      "total_minor": 133300,
+      "currency": "THB",
+      "issued_on": "2026-01-28"
+    },
+    {
+      "id": "invoice-85",
+      "number": "INV-1084",
+      "customer": {
+        "id": "customer-85",
+        "name": "Customer 85"
+      },
+      "status": "draft",
+      "total_minor": 133400,
+      "currency": "THB",
+      "issued_on": "2026-01-01"
+    },
+    {
+      "id": "invoice-86",
+      "number": "INV-1085",
+      "customer": {
+        "id": "customer-86",
+        "name": "Customer 86"
+      },
+      "status": "issued",
+      "total_minor": 133500,
+      "currency": "THB",
+      "issued_on": "2026-01-02"
+    },
+    {
+      "id": "invoice-87",
+      "number": "INV-1086",
+      "customer": {
+        "id": "customer-87",
+        "name": "Customer 87"
+      },
+      "status": "paid",
+      "total_minor": 133600,
+      "currency": "THB",
+      "issued_on": "2026-01-03"
+    },
+    {
+      "id": "invoice-88",
+      "number": "INV-1087",
+      "customer": {
+        "id": "customer-88",
+        "name": "Customer 88"
+      },
+      "status": "void",
+      "total_minor": 133700,
+      "currency": "THB",
+      "issued_on": "2026-01-04"
+    },
+    {
+      "id": "invoice-89",
+      "number": "INV-1088",
+      "customer": {
+        "id": "customer-89",
+        "name": "Customer 89"
+      },
+      "status": "draft",
+      "total_minor": 133800,
+      "currency": "THB",
+      "issued_on": "2026-01-05"
+    },
+    {
+      "id": "invoice-90",
+      "number": "INV-1089",
+      "customer": {
+        "id": "customer-90",
+        "name": "Customer 90"
+      },
+      "status": "issued",
+      "total_minor": 133900,
+      "currency": "THB",
+      "issued_on": "2026-01-06"
+    },
+    {
+      "id": "invoice-91",
+      "number": "INV-1090",
+      "customer": {
+        "id": "customer-91",
+        "name": "Customer 91"
+      },
+      "status": "paid",
+      "total_minor": 134000,
+      "currency": "THB",
+      "issued_on": "2026-01-07"
+    },
+    {
+      "id": "invoice-92",
+      "number": "INV-1091",
+      "customer": {
+        "id": "customer-92",
+        "name": "Customer 92"
+      },
+      "status": "void",
+      "total_minor": 134100,
+      "currency": "THB",
+      "issued_on": "2026-01-08"
+    },
+    {
+      "id": "invoice-93",
+      "number": "INV-1092",
+      "customer": {
+        "id": "customer-93",
+        "name": "Customer 93"
+      },
+      "status": "draft",
+      "total_minor": 134200,
+      "currency": "THB",
+      "issued_on": "2026-01-09"
+    },
+    {
+      "id": "invoice-94",
+      "number": "INV-1093",
+      "customer": {
+        "id": "customer-94",
+        "name": "Customer 94"
+      },
+      "status": "issued",
+      "total_minor": 134300,
+      "currency": "THB",
+      "issued_on": "2026-01-10"
+    },
+    {
+      "id": "invoice-95",
+      "number": "INV-1094",
+      "customer": {
+        "id": "customer-95",
+        "name": "Customer 95"
+      },
+      "status": "paid",
+      "total_minor": 134400,
+      "currency": "THB",
+      "issued_on": "2026-01-11"
+    },
+    {
+      "id": "invoice-96",
+      "number": "INV-1095",
+      "customer": {
+        "id": "customer-96",
+        "name": "Customer 96"
+      },
+      "status": "void",
+      "total_minor": 134500,
+      "currency": "THB",
+      "issued_on": "2026-01-12"
+    },
+    {
+      "id": "invoice-97",
+      "number": "INV-1096",
+      "customer": {
+        "id": "customer-97",
+        "name": "Customer 97"
+      },
+      "status": "draft",
+      "total_minor": 134600,
+      "currency": "THB",
+      "issued_on": "2026-01-13"
+    },
+    {
+      "id": "invoice-98",
+      "number": "INV-1097",
+      "customer": {
+        "id": "customer-98",
+        "name": "Customer 98"
+      },
+      "status": "issued",
+      "total_minor": 134700,
+      "currency": "THB",
+      "issued_on": "2026-01-14"
+    },
+    {
+      "id": "invoice-99",
+      "number": "INV-1098",
+      "customer": {
+        "id": "customer-99",
+        "name": "Customer 99"
+      },
+      "status": "paid",
+      "total_minor": 134800,
+      "currency": "THB",
+      "issued_on": "2026-01-15"
+    },
+    {
+      "id": "invoice-100",
+      "number": "INV-1099",
+      "customer": {
+        "id": "customer-100",
+        "name": "Customer 100"
+      },
+      "status": "void",
+      "total_minor": 134900,
+      "currency": "THB",
+      "issued_on": "2026-01-16"
+    }
+  ],
+  "pagination": {
+    "total": 125
+  }
+}
