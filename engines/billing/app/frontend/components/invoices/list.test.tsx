@@ -28,6 +28,8 @@ const statusLabels = {
   issued: "Issued",
   paid: "Paid",
   void: "Void",
+  open: "Open",
+  cancelled: "Cancelled",
 };
 
 describe("InvoicesList", () => {
