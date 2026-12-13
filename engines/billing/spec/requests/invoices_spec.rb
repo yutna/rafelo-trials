@@ -47,7 +47,8 @@ RSpec.describe "Billing invoices", type: :request do
 
   it "renders the index page contract at the maximum page size" do
     headers = sign_in_with([ RafeloTrials::Billing::Permissions::INVOICE_READ,
-                             RafeloTrials::Billing::Permissions::INVOICE_CREATE ])
+                             RafeloTrials::Billing::Permissions::INVOICE_CREATE,
+                             RafeloTrials::Billing::Permissions::INVOICE_DELETE ])
     fixture = index_fixture
     items = fixture.fetch("items")
     total = fixture.dig("pagination", "total")
@@ -64,12 +65,15 @@ RSpec.describe "Billing invoices", type: :request do
     expect(response).to match_policy_capabilities("billing/invoices/index")
     expect(page.dig("props", "pagination", "total")).to eq(total)
     expect(page.dig("props", "data", "newHref")).to end_with("/#{locale}/billing/invoices/new")
+    expect(page.dig("props", "meta", "formToken")).to be_present
     expect(page.dig("props", "can", "invoice.create")).to eq({ "allowed" => true, "reason" => nil })
+    expect(page.dig("props", "can", "invoice.delete")).to eq({ "allowed" => true, "reason" => nil })
     expect(page.dig("props", "data", "items").first).to include(
       "number" => "INV-1000",
       "customerName" => "Ada",
       "status" => "draft",
       "issuedOn" => "2026-01-01",
+      "deleteHref" => "/#{locale}/billing/invoices/inv_1",
       "total" => { "minor" => 125_000, "currency" => "THB", "exponent" => 2 }
     )
   end
@@ -83,6 +87,20 @@ RSpec.describe "Billing invoices", type: :request do
     expect(response).to match_policy_capabilities("billing/invoices/index")
     expect(page_body.dig("props", "can", "invoice.create"))
       .to eq({ "allowed" => false, "reason" => "forbidden" })
+  end
+
+  it "offers no delete capability to a read-only viewer yet keeps the row href" do
+    headers = sign_in_with([ RafeloTrials::Billing::Permissions::INVOICE_READ ])
+    stub_index
+
+    get "/#{locale}/billing/invoices", headers: headers
+
+    expect(response).to have_http_status(:ok)
+    expect(response).to match_policy_capabilities("billing/invoices/index")
+    expect(page_body.dig("props", "can", "invoice.delete"))
+      .to eq("allowed" => false, "reason" => "forbidden")
+    expect(page_body.dig("props", "data", "items").first["deleteHref"])
+      .to eq("/#{locale}/billing/invoices/inv_1")
   end
 
   it "renders the new page contract with a form token" do
@@ -195,6 +213,45 @@ RSpec.describe "Billing invoices", type: :request do
          headers: headers
     expect(response).to have_http_status(:forbidden)
     expect(a_request(:post, "#{upstream_base_url}/invoices")).not_to have_been_made
+  end
+
+  it "deletes an invoice with the idempotency claim, audits it, and replays without a second call" do
+    headers = sign_in_with([ RafeloTrials::Billing::Permissions::INVOICE_READ,
+                             RafeloTrials::Billing::Permissions::INVOICE_DELETE ])
+    stub_index
+    get "/#{locale}/billing/invoices", headers: headers
+    token = page_body.dig("props", "meta", "formToken")
+    stub_request(:delete, "#{upstream_base_url}/invoices/inv_1")
+      .to_return(status: 204, body: "")
+
+    delete "/#{locale}/billing/invoices/inv_1", params: { token: token }, headers: headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to end_with("/#{locale}/billing/invoices")
+    expect(a_request(:delete, "#{upstream_base_url}/invoices/inv_1")).to have_been_made.once
+    expect(Rafelo::Core::IdempotencyKey.count).to eq(1)
+    event = Rafelo::Core::AuditEvent.where(event: "write", outcome: "success").last
+    expect(event.resource).to eq("rafelo_trials/billing/invoices")
+    expect(event.action).to eq("destroy")
+
+    follow_redirect(headers.fetch("Cookie"))
+
+    expect(page_body.dig("flash", "notice")).to eq("Invoice deleted.")
+    expect(page_body.dig("props")).not_to have_key("flash")
+
+    delete "/#{locale}/billing/invoices/inv_1", params: { token: token }, headers: headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(a_request(:delete, "#{upstream_base_url}/invoices/inv_1")).to have_been_made.once
+  end
+
+  it "forbids a delete without the invoice delete grant and calls no upstream" do
+    headers = sign_in_with([ RafeloTrials::Billing::Permissions::INVOICE_READ ])
+
+    delete "/#{locale}/billing/invoices/inv_1", headers: headers
+
+    expect(response).to have_http_status(:forbidden)
+    expect(a_request(:delete, "#{upstream_base_url}/invoices/inv_1")).not_to have_been_made
   end
 
   it "forbids a viewer without the invoice read grant and calls no upstream" do
