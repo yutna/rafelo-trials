@@ -7,17 +7,35 @@
     "empty": "ยังไม่มีใบแจ้งหนี้",
     "number": "เลขที่ใบแจ้งหนี้",
     "customer": "ลูกค้า",
+    "customer_name": "ชื่อลูกค้า",
     "status": "สถานะ",
     "total": "ยอดรวม",
+    "total_amount": "ยอดรวม (บาท)",
     "issued_on": "วันที่ออก",
     "statuses": {
       "draft": "ฉบับร่าง",
       "issued": "ออกแล้ว",
       "paid": "ชำระแล้ว",
-      "void": "ยกเลิก"
+      "void": "ยกเลิก",
+      "open": "เปิด",
+      "cancelled": "ยกเลิก"
     },
+    "new": "สร้างใบแจ้งหนี้",
+    "create": "สร้างใบแจ้งหนี้",
+    "back": "กลับไปยังรายการใบแจ้งหนี้",
+    "created": "สร้างใบแจ้งหนี้ {{number}} แล้ว",
     "pagination": "การแบ่งหน้า",
     "previous": "ก่อนหน้า",
-    "next": "ถัดไป"
+    "next": "ถัดไป",
+    "form": {
+      "errors": {
+        "customerName_blank": "กรอกชื่อลูกค้า",
+        "customerName_too_long": "ชื่อลูกค้ายาวเกินไป",
+        "status_invalid": "เลือกสถานะ เปิด ชำระแล้ว หรือยกเลิก",
+        "total_blank": "กรอกยอดรวม",
+        "total_invalid": "กรอกจำนวนเงิน เช่น 1250.00",
+        "total_not_positive": "ยอดรวมต้องมากกว่าศูนย์"
+      }
+    }
   }
 }
