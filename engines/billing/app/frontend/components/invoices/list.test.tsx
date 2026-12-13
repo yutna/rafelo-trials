@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { I18nProvider } from "@design_system/i18n_provider";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -73,6 +74,23 @@ describe("InvoicesList", () => {
 
     expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent(
       "No invoices yet.",
+    );
+  });
+
+  it("formats the issue date in the Thai Buddhist calendar", () => {
+    render(
+      <I18nProvider locale="th" timeZone="UTC">
+        <InvoicesList
+          items={[invoice]}
+          emptyLabel="ยังไม่มีใบแจ้งหนี้"
+          labels={labels}
+          statusLabels={statusLabels}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByTestId("billing.invoices.index.row.inv_1.issued-on")).toHaveTextContent(
+      "2569",
     );
   });
 });

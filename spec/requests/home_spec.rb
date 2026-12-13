@@ -72,6 +72,11 @@ RSpec.describe "Home page", type: :request do
 
       get "/en", headers: auth_headers(grants: [ "billing:invoice:read" ])
       page = JSON.parse(response.body[/<script[^>]*data-page="app"[^>]*>(.*?)<\/script>/m, 1])
+      entry = page.dig("props", "nav").find { |item| item["key"] == "billing" }
+      expect(entry["path"]).to eq("/en/billing/")
+
+      get "/en", headers: auth_headers(grants: [ "billing:invoice:create" ])
+      page = JSON.parse(response.body[/<script[^>]*data-page="app"[^>]*>(.*?)<\/script>/m, 1])
       expect(page.dig("props", "nav")).to be_empty
     end
   end
