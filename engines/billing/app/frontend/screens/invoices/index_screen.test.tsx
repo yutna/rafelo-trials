@@ -12,6 +12,10 @@ const props = {
   items: [],
   indexHref: "/en/billing/invoices",
   pagination: null,
+  meta: { formToken: "token" },
+  can: {
+    "invoice.delete": { allowed: false, reason: "forbidden" },
+  },
 };
 
 async function renderScreen(locale: "en" | "th") {
