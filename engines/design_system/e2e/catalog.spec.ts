@@ -50,6 +50,9 @@ test("catalog chart reads every theme token from the real stylesheet", async ({ 
 test("catalog screenshot matches its committed baseline", async ({ page }) => {
   await page.goto("/en/component_catalog");
   await expect(page.getByTestId("catalog-button")).toBeVisible();
+  await expect(page.getByTestId("catalog-badge.neutral")).toBeVisible();
+  await expect(page.getByTestId("catalog-badge.success")).toBeVisible();
+  await expect(page.getByTestId("catalog-badge.warning")).toBeVisible();
   await expect(page.getByTestId("catalog-chart")).toBeVisible();
   await expect(page.getByTestId("catalog-empty")).toBeVisible();
   await expectCatalogFits(page);

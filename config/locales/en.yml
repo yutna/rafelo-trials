@@ -46,6 +46,7 @@ en:
       search: "Search"
       open: "Open"
       paid: "Paid"
+      overdue: "Overdue"
       archive: "Archive"
       delete: "Delete"
       confirm_title: "Delete item?"
