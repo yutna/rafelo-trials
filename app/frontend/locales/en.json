@@ -49,6 +49,8 @@
     "search": "Search",
     "open": "Open",
     "paid": "Paid",
+    "draft": "Draft",
+    "overdue": "Overdue",
     "archive": "Archive",
     "delete": "Delete",
     "confirm_title": "Delete item?",
