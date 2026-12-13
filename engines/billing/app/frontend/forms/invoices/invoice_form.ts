@@ -31,18 +31,6 @@ export class InvoiceForm {
     return new InvoiceForm({ ...plain });
   }
 
-  withCustomerName(customerName: string): InvoiceForm {
-    return new InvoiceForm({ ...this.plain, customerName });
-  }
-
-  withStatus(status: string): InvoiceForm {
-    return new InvoiceForm({ ...this.plain, status });
-  }
-
-  withTotal(total: string): InvoiceForm {
-    return new InvoiceForm({ ...this.plain, total });
-  }
-
   issues(): InvoiceFormIssue[] {
     const issues: InvoiceFormIssue[] = [];
     const customerName = this.plain.customerName.trim();
@@ -74,10 +62,13 @@ export class InvoiceForm {
   toPayload(): InvoiceFormPayload | null {
     if (this.issues().length > 0) return null;
 
+    const minor = totalMinor(this.plain.total);
+    if (minor === null) return null;
+
     return {
       customerName: this.plain.customerName.trim(),
       status: this.plain.status,
-      totalMinor: totalMinor(this.plain.total) as number,
+      totalMinor: minor,
     };
   }
 
