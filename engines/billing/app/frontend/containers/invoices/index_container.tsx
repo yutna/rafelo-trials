@@ -2,7 +2,10 @@ import type { InvoiceListRow } from "@billing/components/invoices/list.types";
 import type { Href } from "@design_system/safe_url";
 
 import { InvoicesList } from "@billing/components/invoices/list";
+import { useInvoiceDelete } from "@billing/hooks/invoices/use_invoice_delete";
 import { useBillingTranslation } from "@billing/i18n";
+import { useUiState } from "@core/lib/use_ui_state";
+import { ConfirmDialog } from "@design_system/confirm_dialog";
 import { Link } from "@design_system/link";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
@@ -22,16 +25,28 @@ type PaginationData =
       prev: string | null;
     };
 
+type Capability = { allowed: boolean; reason: string | null };
+
 type Props = {
   items: InvoiceListRow[];
   indexHref: Href;
   newHref: Href;
   pagination: PaginationData | null;
-  can: Record<string, { allowed: boolean; reason: string | null }>;
+  meta: { formToken: string };
+  can: { "invoice.create": Capability; "invoice.delete": Capability };
 };
 
-export function InvoicesIndexContainer({ items, indexHref, newHref, pagination, can }: Props) {
+export function InvoicesIndexContainer({
+  items,
+  indexHref,
+  newHref,
+  pagination,
+  meta,
+  can,
+}: Props) {
   const t = useBillingTranslation();
+  const deleteInvoice = useInvoiceDelete();
+  const [pendingDelete, setPendingDelete] = useUiState({ invoiceId: "", number: "" });
   const statusLabels = {
     draft: t("invoices.statuses.draft"),
     issued: t("invoices.statuses.issued"),
@@ -40,6 +55,12 @@ export function InvoicesIndexContainer({ items, indexHref, newHref, pagination, 
     open: t("invoices.statuses.open"),
     cancelled: t("invoices.statuses.cancelled"),
   };
+
+  function confirmDelete() {
+    const invoice = items.find((row) => row.id === pendingDelete.invoiceId);
+    if (invoice) deleteInvoice(invoice.deleteHref, meta.formToken);
+    setPendingDelete({ invoiceId: "", number: "" });
+  }
 
   return (
     <section className="mx-auto max-w-5xl px-6 py-16">
@@ -63,8 +84,23 @@ export function InvoicesIndexContainer({ items, indexHref, newHref, pagination, 
           status: t("invoices.status"),
           total: t("invoices.total"),
           issuedOn: t("invoices.issued_on"),
+          actions: t("invoices.actions"),
         }}
         statusLabels={statusLabels}
+        canDelete={can["invoice.delete"].allowed}
+        deleteLabel={t("invoices.delete")}
+        onDelete={(invoice) => setPendingDelete({ invoiceId: invoice.id, number: invoice.number })}
+      />
+      <ConfirmDialog
+        testId="billing.invoices.delete.confirm"
+        title={t("invoices.delete_confirm_title")}
+        message={t("invoices.delete_confirm_message", { number: pendingDelete.number })}
+        confirmLabel={t("invoices.delete")}
+        cancelLabel={t("invoices.cancel")}
+        open={pendingDelete.invoiceId !== ""}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete({ invoiceId: "", number: "" })}
+        destructive
       />
       {pagination?.kind === "offset" && pagination.pageCount > 1 ? (
         <Pagination

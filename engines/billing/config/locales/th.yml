@@ -26,6 +26,12 @@ th:
       pagination: "การแบ่งหน้า"
       previous: "ก่อนหน้า"
       next: "ถัดไป"
+      actions: "การกระทำ"
+      delete: "ลบ"
+      cancel: "ยกเลิก"
+      delete_confirm_title: "ลบใบแจ้งหนี้หรือไม่"
+      delete_confirm_message: "ใบแจ้งหนี้ %{number} จะถูกลบ การกระทำนี้ไม่สามารถย้อนกลับได้"
+      deleted: "ลบใบแจ้งหนี้แล้ว"
       form:
         errors:
           customerName_blank: "กรอกชื่อลูกค้า"

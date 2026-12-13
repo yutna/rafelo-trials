@@ -19,5 +19,6 @@ user-facing copy lives in config/locales.
 - Permissions: `engines/billing/config/permissions.yml` declares the `billing`
   prefix; its constants come from `npm run permissions:generate` (BE-03).
 - Pages: `billing/invoices/index` is paginated by the upstream and gated by
-  `billing:invoice:read`; `billing/invoices/new` creates an invoice and is
-  gated by `billing:invoice:create`.
+  `billing:invoice:read`; it deletes an invoice from its row through
+  `billing:invoice:delete` after a confirmation. `billing/invoices/new`
+  creates an invoice and is gated by `billing:invoice:create`.
