@@ -1,0 +1,440 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "open3"
+require "tmpdir"
+require "yaml"
+
+# The meta-check asks which guard this canary exercises (#2049).
+if ARGV.delete("--covered")
+  puts "release_check"
+  exit 0
+end
+
+root = File.expand_path("../..", __dir__)
+script = File.join(root, "script", "ci", "release")
+failures = 0
+cases = 0
+
+def git(dir, *args)
+  output, error, status = Open3.capture3("git", "-C", dir, *args)
+  abort "release_canary: git #{args.join(' ')} failed: #{error}" unless status.success?
+
+  output
+end
+
+def run_case(script, dir, version, tags, arguments, env = {})
+  File.write(File.join(dir, "VERSION"), version)
+  tag_file = File.join(dir, "tags.txt")
+  File.write(tag_file, tags.join("\n") + (tags.empty? ? "" : "\n"))
+  output, status = Open3.capture2e(
+    { "GITHUB_REPOSITORY" => "canary/repo", "RELEASE_SHA" => "a" * 40 }.merge(env),
+    script, "--root", dir, "--tag-list", tag_file, *arguments
+  )
+  [ status.exitstatus, output ]
+end
+
+def expect(name, cases, failures, status, expected, output, pattern = nil)
+  if status != expected || (pattern && !output.match?(pattern))
+    failures += 1
+    warn "release_canary: #{name}: exited #{status}, expected #{expected}: #{output}"
+  end
+  [ cases + 1, failures ]
+end
+
+# A release workflow is either the payload steps or a reusable-workflow
+# caller. The payload step is the command itself; the caller puts the
+# preflight in `with.preflight`.
+RELEASE_COMMAND = %r{(?<![A-Za-z0-9_/])(?:\./)?script/ci/release(?:\s|$)}.freeze
+RELEASE_CHECK = %r{(?<![A-Za-z0-9_/])(?:\./)?script/ci/release\s+--(?:check|dry-run)\b}.freeze
+
+def payload_release(workflow)
+  steps = workflow.dig("jobs", "release", "steps")
+  if steps.is_a?(Array)
+    [ :steps, steps.filter_map { |step| step.is_a?(Hash) ? step["run"] : nil }.join("\n") ]
+  else
+    [ :caller, workflow.dig("jobs", "release", "with", "preflight").to_s ]
+  end
+end
+
+def payload_release?(shape, text)
+  return text.include?('script/ci/release_preflight "$VERSION"') unless shape == :steps
+
+  text.lines.any? do |line|
+    line.match?(RELEASE_COMMAND) && !line.match?(/--(?:check|dry-run)\b/)
+  end
+end
+
+Dir.mktmpdir("rafelo-release-canary-") do |dir|
+  FileUtils.mkdir_p(File.join(dir, "spec", "fixtures", "formats", "v0.20.0"))
+  FileUtils.mkdir_p(File.join(dir, "config", "locales"))
+  File.write(File.join(dir, "config", "locales", "en.yml"), "en:\n  invoices: Invoices\n")
+
+  tags = [ "v0.18.0", "v0.19.0" ]
+
+  [ "bad", "0.20", "v0.20.0", "1.2.3.4" ].each do |version|
+    cases += 1
+    status, output = run_case(script, dir, version, tags, [ "--check" ])
+    cases, failures = expect("format #{version.inspect}", cases - 1, failures, status, 1, output)
+  end
+
+  cases += 1
+  status, output = run_case(script, dir, "0.20.0", tags, [ "--check" ])
+  cases, failures = expect("higher version", cases - 1, failures, status, 0, output, /higher than v0\.19\.0/)
+
+  FileUtils.rm_rf(File.join(dir, "spec", "fixtures", "formats", "v0.20.0"))
+  cases += 1
+  status, output = run_case(script, dir, "0.20.0", tags, [ "--check" ])
+  cases, failures = expect("missing formats check", cases - 1, failures, status, 1, output, /formats\/v0\.20\.0 is missing/)
+  FileUtils.mkdir_p(File.join(dir, "spec", "fixtures", "formats", "v0.20.0"))
+
+  cases += 1
+  status, output = run_case(script, dir, "0.19.0", tags, [ "--check" ])
+  cases, failures = expect("existing tag", cases - 1, failures, status, 1, output, /already exists/)
+
+  cases += 1
+  status, output = run_case(script, dir, "0.17.0", tags, [ "--check" ])
+  cases, failures = expect("lower version", cases - 1, failures, status, 1, output, /not higher/)
+
+  cases += 1
+  status, output = run_case(script, dir, "0.20.0", tags, [ "--release-exists", "no", "--dry-run" ])
+  cases, failures = expect("create", cases - 1, failures, status, 0, output, /"tag_name":"v0\.20\.0".*target_commitish/)
+
+  cases += 1
+  status, output = run_case(script, dir, "0.20.0", tags, [ "--release-exists", "yes", "--dry-run" ])
+  cases, failures = expect("release exists", cases - 1, failures, status, 0, output, /nothing to release/)
+
+  cases += 1
+  status, output = run_case(script, dir, "not-a-version", tags, [ "--release-exists", "yes", "--dry-run" ])
+  cases, failures = expect("malformed VERSION with an existing release", cases - 1, failures, status, 0, output, /nothing to release/)
+
+  cases += 1
+  status, output = run_case(script, dir, "0.20.0", [ "v0.19.0", "v0.20.0" ], [ "--release-exists", "no", "--dry-run" ])
+  cases, failures = expect("tag without a release", cases - 1, failures, status, 0, output, /"tag_name":"v0\.20\.0"/)
+  if output.include?("target_commitish")
+    failures += 1
+    warn "release_canary: tag without a release must not move the tag"
+  end
+
+  FileUtils.rm_rf(File.join(dir, "spec", "fixtures", "formats", "v0.20.0"))
+  cases += 1
+  status, output = run_case(script, dir, "0.20.0", tags, [ "--release-exists", "no", "--dry-run" ])
+  cases, failures = expect("missing formats", cases - 1, failures, status, 1, output, /formats\/v0\.20\.0 is missing/)
+
+  FileUtils.mkdir_p(File.join(dir, "spec", "fixtures", "formats", "v0.20.0"))
+  File.write(File.join(dir, "config", "locales", "en.yml"), "en:\n  invoices: \"[th] Invoices\"\n")
+  cases += 1
+  status, output = run_case(script, dir, "0.20.0", tags, [ "--release-exists", "no", "--dry-run" ])
+  cases, failures = expect("locale placeholder", cases - 1, failures, status, 1, output, /locale placeholders/)
+
+  cases += 1
+  status, output = run_case(script, dir, "0.20.0", tags, [ "--check" ])
+  cases, failures = expect("locale placeholder check", cases - 1, failures, status, 1, output, /locale placeholders/)
+end
+
+# The pull request reading (WF-05): CI reads a pull request's changes from the
+# tested merge commit against its first parent; a release bump the base already
+# carries reads as unchanged.
+Dir.mktmpdir("rafelo-release_check-merge-canary-") do |dir|
+  check = File.join(root, "script", "ci", "release_check")
+
+  git(dir, "init", "-q")
+  git(dir, "config", "user.email", "canary@rafelo.invalid")
+  git(dir, "config", "user.name", "Canary")
+  branch = git(dir, "symbolic-ref", "--short", "HEAD").strip
+  FileUtils.mkdir_p(File.join(dir, "engines", "core", "base"))
+  File.write(File.join(dir, "engines", "core", "base", "base.rb"), "class Base; end\n")
+  File.write(File.join(dir, "VERSION"), "0.1.0\n")
+  git(dir, "add", ".")
+  git(dir, "commit", "-q", "-m", "base")
+  base = git(dir, "rev-parse", "HEAD").strip
+
+  # The base (first parent of the merge commit) carries the release bump.
+  File.write(File.join(dir, "VERSION"), "0.2.0\n")
+  File.write(File.join(dir, "engines", "core", "base", "release.rb"), "class Release; end\n")
+  git(dir, "add", ".")
+  git(dir, "commit", "-q", "-m", "release bump")
+  bump = git(dir, "rev-parse", "HEAD").strip
+
+  # The branch under test fell behind main and adds a non-engine path.
+  git(dir, "checkout", "-q", "-b", "branch-under-test", base)
+  FileUtils.mkdir_p(File.join(dir, "docs"))
+  File.write(File.join(dir, "docs", "under-test.md"), "# under test\n")
+  git(dir, "add", ".")
+  git(dir, "commit", "-q", "-m", "branch change")
+  git(dir, "checkout", "-q", branch)
+  git(dir, "merge", "-q", "--no-ff", "branch-under-test", "-m", "merge branch under test")
+
+  if git(dir, "rev-parse", "HEAD^1").strip != bump
+    failures += 1
+    warn "release_canary: the merge commit's first parent is not the bump commit (verify the parent order of GitHub's test merge commit when adopting)"
+  end
+
+  cases += 1
+  output, status = Open3.capture2e(check, "--root", dir, "--base", "HEAD^1")
+  cases, failures = expect("merge commit carries the bump in the base", cases - 1, failures, status.exitstatus, 0, output, /VERSION is unchanged/)
+end
+
+# A first push of a new repository has the 40-zero SHA as its before commit
+# (the normal first push of an adopted app), so there is no change set to
+# diff. The check validates VERSION as a release (fail-closed) instead of
+# aborting; a version that is not a valid release still fails.
+Dir.mktmpdir("rafelo-release_check-first-push-canary-") do |dir|
+  check = File.join(root, "script", "ci", "release_check")
+
+  git(dir, "init", "-q")
+  git(dir, "config", "user.email", "canary@rafelo.invalid")
+  git(dir, "config", "user.name", "Canary")
+  File.write(File.join(dir, "VERSION"), "0.1.0\n")
+  FileUtils.mkdir_p(File.join(dir, "spec", "fixtures", "formats", "v0.1.0"))
+  git(dir, "add", ".")
+  git(dir, "commit", "-q", "-m", "first push")
+
+  zero = "0" * 40
+  cases += 1
+  output, status = Open3.capture2e(check, "--root", dir, "--base", zero)
+  cases, failures = expect("first push without a base", cases - 1, failures, status.exitstatus, 0, output, /release: checked 0\.1\.0/)
+
+  git(dir, "tag", "-a", "v0.2.0", "-m", "v0.2.0")
+  cases += 1
+  output, status = Open3.capture2e(check, "--root", dir, "--base", zero)
+  cases, failures = expect("first push with a lower version", cases - 1, failures, status.exitstatus, 1, output, /not higher/)
+end
+
+# A freshly generated app has one commit and no origin/main: the local
+# fallback HEAD~1 cannot be diffed either, so the same release validation
+# runs and the README's "the untouched template is green" holds.
+Dir.mktmpdir("rafelo-release_check-one-commit-canary-") do |dir|
+  check = File.join(root, "script", "ci", "release_check")
+
+  git(dir, "init", "-q")
+  git(dir, "config", "user.email", "canary@rafelo.invalid")
+  git(dir, "config", "user.name", "Canary")
+  File.write(File.join(dir, "VERSION"), "0.1.0\n")
+  FileUtils.mkdir_p(File.join(dir, "spec", "fixtures", "formats", "v0.1.0"))
+  git(dir, "add", ".")
+  git(dir, "commit", "-q", "-m", "generated app")
+
+  cases += 1
+  output, status = Open3.capture2e(check, "--root", dir)
+  cases, failures = expect("one-commit app without a remote", cases - 1, failures, status.exitstatus, 0, output, /release: checked 0\.1\.0/)
+end
+
+# The release commit's push CI: the milestone-close caller already created
+# the tag, so the check accepts it when it points at HEAD.
+Dir.mktmpdir("rafelo-release-check-") do |dir|
+  check = File.join(root, "script", "ci", "release_check")
+
+  git(dir, "init", "-q")
+  git(dir, "config", "user.email", "canary@rafelo.invalid")
+  git(dir, "config", "user.name", "Canary")
+  File.write(File.join(dir, "VERSION"), "0.1.0\n")
+  git(dir, "add", ".")
+  git(dir, "commit", "-q", "-m", "base")
+  base = git(dir, "rev-parse", "HEAD").strip
+
+  File.write(File.join(dir, "VERSION"), "0.2.0\n")
+  git(dir, "add", ".")
+  git(dir, "commit", "-q", "-m", "release")
+  git(dir, "tag", "-a", "v0.2.0", "-m", "v0.2.0")
+
+  cases += 1
+  output, status = Open3.capture2e(check, "--root", dir, "--base", base)
+  cases, failures = expect("current release tag", cases - 1, failures, status.exitstatus, 0, output, /current release commit/)
+
+  File.write(File.join(dir, "VERSION"), "0.3.0\n")
+  git(dir, "add", ".")
+  git(dir, "commit", "-q", "-m", "next release")
+  git(dir, "tag", "-a", "v0.3.0", "-m", "v0.3.0", "HEAD~1")
+  FileUtils.mkdir_p(File.join(dir, "spec", "fixtures", "formats", "v0.3.0"))
+
+  cases += 1
+  output, status = Open3.capture2e(check, "--root", dir, "--base", "HEAD~1")
+  cases, failures = expect("tag at another commit", cases - 1, failures, status.exitstatus, 1, output, /already exists/)
+end
+
+# The oss-kit release caller's preflight (WF-05): the version the closed
+# milestone names must be the VERSION file, and its formats fixture must
+# exist, before the caller creates the tag. The workflow calls this script, so
+# these cases exercise the file the release actually runs.
+preflight = File.join(root, "script", "ci", "release_preflight")
+abort "release_canary: script/ci/release_preflight is missing" unless File.file?(preflight)
+
+run_preflight = lambda do |dir, *arguments|
+  output, status = Open3.capture2e(preflight, "--root", dir, *arguments)
+  [ status.exitstatus, output ]
+end
+
+Dir.mktmpdir("rafelo-release-preflight-") do |dir|
+  git(dir, "init", "-q")
+  File.write(File.join(dir, "VERSION"), "0.20.0\n")
+  FileUtils.mkdir_p(File.join(dir, "spec", "fixtures", "formats", "v0.20.0"))
+
+  cases += 1
+  status, output = run_preflight.call(dir, "0.20.0")
+  cases, failures = expect("preflight on a matching release", cases - 1, failures, status, 0, output)
+
+  cases += 1
+  status, output = run_preflight.call(dir, "0.20.1")
+  cases, failures = expect("preflight on a VERSION mismatch", cases - 1, failures, status, 1, output, /VERSION is 0\.20\.0, expected 0\.20\.1/)
+
+  cases += 1
+  status, output = run_preflight.call(dir)
+  cases, failures = expect("preflight without a version argument", cases - 1, failures, status, 2, output, /VERSION is required/)
+
+  FileUtils.rm_rf(File.join(dir, "spec", "fixtures", "formats", "v0.20.0"))
+  cases += 1
+  status, output = run_preflight.call(dir, "0.20.0")
+  cases, failures = expect("preflight without the formats fixture", cases - 1, failures, status, 1, output, /missing formats fixture for v0\.20\.0/)
+
+  FileUtils.mkdir_p(File.join(dir, "spec", "fixtures", "formats", "v0.20.0"))
+  File.write(File.join(dir, "spec", "fixtures", "formats", "v0.20.0", "sessions.json"), "[]\n")
+  cases += 1
+  output, status = Open3.capture2e(preflight, "0.20.0", chdir: dir)
+  cases, failures = expect("preflight bare invocation", cases - 1, failures, status.exitstatus, 0, output)
+
+  # The preflight checks the fixture directory's presence; formats:check
+  # validates its contents. Pin that boundary.
+  FileUtils.rm_f(File.join(dir, "spec", "fixtures", "formats", "v0.20.0", "sessions.json"))
+  cases += 1
+  output, status = Open3.capture2e(preflight, "0.20.0", chdir: dir)
+  cases, failures = expect("preflight with an empty formats fixture", cases - 1, failures, status.exitstatus, 0, output)
+
+  File.write(File.join(dir, "VERSION"), "0.20.0 \n")
+  cases += 1
+  output, status = Open3.capture2e(preflight, "0.20.0", chdir: dir)
+  cases, failures = expect("preflight with trailing VERSION whitespace", cases - 1, failures, status.exitstatus, 1, output, /VERSION is 0\.20\.0/)
+
+  File.write(File.join(dir, "VERSION"), "0.20.0\njunk\n")
+  cases += 1
+  output, status = Open3.capture2e(preflight, "0.20.0", chdir: dir)
+  cases, failures = expect("preflight with a second VERSION line", cases - 1, failures, status.exitstatus, 1, output, /VERSION is 0\.20\.0/)
+
+  tags = git(dir, "tag", "--list").strip
+  cases += 1
+  unless tags.empty?
+    failures += 1
+    warn "release_canary: preflight created a tag: #{tags}"
+  end
+end
+
+Dir.mktmpdir("rafelo-release-preflight-no-version-") do |missing|
+  FileUtils.mkdir_p(File.join(missing, "spec", "fixtures", "formats", "v0.20.0"))
+  cases += 1
+  output, status = Open3.capture2e(preflight, "0.20.0", chdir: missing)
+  cases, failures = expect("preflight without VERSION", cases - 1, failures, status.exitstatus, 1, output, /VERSION is missing/)
+end
+
+cases += 1
+status, output = run_preflight.call(root, File.read(File.join(root, "VERSION")).strip)
+cases, failures = expect("preflight on this repository", cases - 1, failures, status, 0, output)
+
+# The milestone-triggered release workflow must call the preflight with the
+# closed milestone's version; the cases above exercise the script directly.
+# An adopted app has no template/ tree: its root workflow is the payload.
+workflow_path = File.join(root, ".github", "workflows", "release.yml")
+abort "release_canary: .github/workflows/release.yml is missing" unless File.file?(workflow_path)
+workflow = YAML.safe_load_file(workflow_path, aliases: true)
+payload_path = File.join(root, "template", ".github", "workflows", "release.yml")
+
+if File.file?(payload_path)
+  # Kernel repository: the root caller is the oss-kit reusable workflow and
+  # the template copy is the payload.
+  preflight_call = workflow.dig("jobs", "release", "with", "preflight").to_s
+  cases, failures = expect(
+    "release workflow preflight", cases, failures,
+    preflight_call.include?('script/ci/release_preflight "$VERSION"') ? 0 : 1, 0, preflight_call
+  )
+  payload = YAML.safe_load_file(payload_path, aliases: true)
+else
+  # An adopted app has no template/ tree: its root workflow is the payload,
+  # either the steps copy or a reusable-workflow caller kept after adoption.
+  payload = workflow
+end
+
+# The payload release workflow keeps its own check in script/ci/release.
+shape, payload_text = payload_release(payload)
+cases, failures = expect(
+  "payload release workflow (#{shape})", cases, failures,
+  payload_release?(shape, payload_text) ? 0 : 1, 0, payload_text
+)
+
+# A reusable caller has no steps; it must name the preflight with the
+# milestone version instead of crashing on the absent steps array.
+caller = {
+  "jobs" => {
+    "release" => {
+      "uses" => "yutna/oss-kit/.github/workflows/release.yml@main",
+      "with" => { "preflight" => 'script/ci/release_preflight "$VERSION"' }
+    }
+  }
+}
+shape, text = payload_release(caller)
+cases += 1
+cases, failures = expect(
+  "adopted caller shape", cases - 1, failures,
+  (shape == :caller && payload_release?(shape, text)) ? 0 : 1, 0, text
+)
+
+# A preflight-only step is not the release step: the command is a prefix of
+# release_preflight, so the check must match whole tokens.
+preflight_only = {
+  "jobs" => { "release" => { "steps" => [ { "run" => 'script/ci/release_preflight "$VERSION"' } ] } }
+}
+shape, text = payload_release(preflight_only)
+cases += 1
+cases, failures = expect(
+  "preflight-only step is not a release", cases - 1, failures,
+  (shape == :steps && payload_release?(shape, text)) ? 1 : 0, 0, text
+)
+
+# A shell-equivalent ./ prefix is a valid command; the check mode is not a
+# release step.
+dotted = { "jobs" => { "release" => { "steps" => [ { "run" => "./script/ci/release" } ] } } }
+shape, text = payload_release(dotted)
+cases += 1
+cases, failures = expect(
+  "dotted release step", cases - 1, failures,
+  (shape == :steps && payload_release?(shape, text)) ? 0 : 1, 0, text
+)
+
+check_only = {
+  "jobs" => { "release" => { "steps" => [ { "run" => "script/ci/release --check" } ] } }
+}
+shape, text = payload_release(check_only)
+cases += 1
+cases, failures = expect(
+  "check-only step is not a release", cases - 1, failures,
+  (shape == :steps && payload_release?(shape, text)) ? 1 : 0, 0, text
+)
+
+mixed = {
+  "jobs" => { "release" => { "steps" => [
+    { "run" => "script/ci/release --check" },
+    { "run" => "script/ci/release" }
+  ] } }
+}
+shape, text = payload_release(mixed)
+cases += 1
+cases, failures = expect(
+  "mixed check and release steps", cases - 1, failures,
+  (shape == :steps && payload_release?(shape, text)) ? 0 : 1, 0, text
+)
+
+option_before = {
+  "jobs" => { "release" => { "steps" => [ { "run" => "script/ci/release --root . --check" } ] } }
+}
+shape, text = payload_release(option_before)
+cases += 1
+cases, failures = expect(
+  "option before the check flag", cases - 1, failures,
+  (shape == :steps && payload_release?(shape, text)) ? 1 : 0, 0, text
+)
+
+if failures.positive?
+  warn "release_canary: checked #{cases} cases; failures=#{failures}"
+  exit 1
+end
+
+warn "release_canary: checked #{cases} cases; failures=0"
