@@ -4,16 +4,22 @@
   },
   "invoices": {
     "title": "Invoices",
+    "new": "New invoice",
     "empty": "No invoices yet.",
     "number": "Invoice number",
     "customer": "Customer",
+    "customer_name": "Customer name",
     "status": "Status",
+    "status_hint": "Open, paid, or cancelled.",
     "total": "Total",
+    "total_hint": "Amount in THB.",
     "issued_on": "Issue date",
     "statuses": {
       "draft": "Draft",
       "issued": "Issued",
+      "open": "Open",
       "paid": "Paid",
+      "cancelled": "Cancelled",
       "void": "Void"
     },
     "pagination": "Pagination",
@@ -24,6 +30,9 @@
     "cancel": "Cancel",
     "delete_confirm_title": "Delete invoice?",
     "delete_confirm_message": "Invoice {{number}} will be deleted. This cannot be undone.",
-    "deleted": "Invoice deleted."
+    "deleted": "Invoice deleted.",
+    "create": "Create invoice",
+    "created": "Invoice {{number}} created.",
+    "back": "Back to invoices"
   }
 }
