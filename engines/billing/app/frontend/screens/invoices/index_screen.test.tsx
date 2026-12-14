@@ -13,7 +13,12 @@ const props = {
   indexHref: "/en/billing/invoices",
   newHref: "/en/billing/invoices/new",
   pagination: null,
-  can: { "invoice.create": { allowed: false, reason: null } },
+  can: {
+    "invoice.create": { allowed: false, reason: null },
+    "invoice.delete": { allowed: false, reason: null },
+  },
+  meta: { formToken: "token" },
+  errors: {},
 };
 
 async function renderScreen(locale: "en" | "th") {

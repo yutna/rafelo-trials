@@ -38,6 +38,18 @@ module RafeloTrials
         invoice(parse(response.body).fetch("data"))
       end
 
+      def delete(id:, idempotency_key:)
+        response = client.delete(
+          "invoices/#{ERB::Util.url_encode(id)}",
+          idempotency_key: idempotency_key
+        )
+        body = response.body.to_s.strip
+        return if body.empty?
+
+        data = parse(body)["data"]
+        invoice(data) if data.is_a?(Hash)
+      end
+
       private
 
       def parse(body)
