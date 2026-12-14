@@ -54,6 +54,9 @@ test("catalog screenshot matches its committed baseline", async ({ page }) => {
   await expect(page.getByTestId("catalog-download")).toHaveAttribute("download", "icon.svg");
   await expect(page.getByTestId("catalog-chart")).toBeVisible();
   await expect(page.getByTestId("catalog-empty")).toBeVisible();
+  for (const tone of ["neutral", "success", "warning"]) {
+    await expect(page.getByTestId(`catalog-badge-${tone}`)).toBeVisible();
+  }
   await expectCatalogFits(page);
   await expect(page).toHaveScreenshot("catalog.png", { fullPage: false, animations: "disabled" });
 });
