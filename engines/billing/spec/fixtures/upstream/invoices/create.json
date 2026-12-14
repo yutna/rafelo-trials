@@ -6,6 +6,7 @@
       "id": "7",
       "name": "Ada"
     },
+    "customer_email": "customer.7@example.test",
     "status": "open",
     "total_minor": 125000,
     "currency": "THB",
