@@ -1,0 +1,1111 @@
+{
+  "items": [
+    {
+      "id": "inv-1",
+      "number": "INV-2026-0001",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "draft",
+      "total_minor": 125000,
+      "currency": "THB",
+      "issued_on": "2026-01-01"
+    },
+    {
+      "id": "inv-2",
+      "number": "INV-2026-0002",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "issued",
+      "total_minor": 132500,
+      "currency": "THB",
+      "issued_on": "2026-01-02"
+    },
+    {
+      "id": "inv-3",
+      "number": "INV-2026-0003",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "paid",
+      "total_minor": 140000,
+      "currency": "THB",
+      "issued_on": "2026-01-03"
+    },
+    {
+      "id": "inv-4",
+      "number": "INV-2026-0004",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "void",
+      "total_minor": 147500,
+      "currency": "THB",
+      "issued_on": "2026-01-04"
+    },
+    {
+      "id": "inv-5",
+      "number": "INV-2026-0005",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "draft",
+      "total_minor": 155000,
+      "currency": "THB",
+      "issued_on": "2026-01-05"
+    },
+    {
+      "id": "inv-6",
+      "number": "INV-2026-0006",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "issued",
+      "total_minor": 162500,
+      "currency": "THB",
+      "issued_on": "2026-01-06"
+    },
+    {
+      "id": "inv-7",
+      "number": "INV-2026-0007",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "paid",
+      "total_minor": 170000,
+      "currency": "THB",
+      "issued_on": "2026-01-07"
+    },
+    {
+      "id": "inv-8",
+      "number": "INV-2026-0008",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "void",
+      "total_minor": 177500,
+      "currency": "THB",
+      "issued_on": "2026-01-08"
+    },
+    {
+      "id": "inv-9",
+      "number": "INV-2026-0009",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "draft",
+      "total_minor": 185000,
+      "currency": "THB",
+      "issued_on": "2026-01-09"
+    },
+    {
+      "id": "inv-10",
+      "number": "INV-2026-0010",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "issued",
+      "total_minor": 192500,
+      "currency": "THB",
+      "issued_on": "2026-01-10"
+    },
+    {
+      "id": "inv-11",
+      "number": "INV-2026-0011",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "paid",
+      "total_minor": 200000,
+      "currency": "THB",
+      "issued_on": "2026-01-11"
+    },
+    {
+      "id": "inv-12",
+      "number": "INV-2026-0012",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "void",
+      "total_minor": 207500,
+      "currency": "THB",
+      "issued_on": "2026-01-12"
+    },
+    {
+      "id": "inv-13",
+      "number": "INV-2026-0013",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "draft",
+      "total_minor": 215000,
+      "currency": "THB",
+      "issued_on": "2026-01-13"
+    },
+    {
+      "id": "inv-14",
+      "number": "INV-2026-0014",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "issued",
+      "total_minor": 222500,
+      "currency": "THB",
+      "issued_on": "2026-01-14"
+    },
+    {
+      "id": "inv-15",
+      "number": "INV-2026-0015",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "paid",
+      "total_minor": 230000,
+      "currency": "THB",
+      "issued_on": "2026-01-15"
+    },
+    {
+      "id": "inv-16",
+      "number": "INV-2026-0016",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "void",
+      "total_minor": 237500,
+      "currency": "THB",
+      "issued_on": "2026-01-16"
+    },
+    {
+      "id": "inv-17",
+      "number": "INV-2026-0017",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "draft",
+      "total_minor": 245000,
+      "currency": "THB",
+      "issued_on": "2026-01-17"
+    },
+    {
+      "id": "inv-18",
+      "number": "INV-2026-0018",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "issued",
+      "total_minor": 252500,
+      "currency": "THB",
+      "issued_on": "2026-01-18"
+    },
+    {
+      "id": "inv-19",
+      "number": "INV-2026-0019",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "paid",
+      "total_minor": 260000,
+      "currency": "THB",
+      "issued_on": "2026-01-19"
+    },
+    {
+      "id": "inv-20",
+      "number": "INV-2026-0020",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "void",
+      "total_minor": 267500,
+      "currency": "THB",
+      "issued_on": "2026-01-20"
+    },
+    {
+      "id": "inv-21",
+      "number": "INV-2026-0021",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "draft",
+      "total_minor": 275000,
+      "currency": "THB",
+      "issued_on": "2026-01-21"
+    },
+    {
+      "id": "inv-22",
+      "number": "INV-2026-0022",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "issued",
+      "total_minor": 282500,
+      "currency": "THB",
+      "issued_on": "2026-01-22"
+    },
+    {
+      "id": "inv-23",
+      "number": "INV-2026-0023",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "paid",
+      "total_minor": 290000,
+      "currency": "THB",
+      "issued_on": "2026-01-23"
+    },
+    {
+      "id": "inv-24",
+      "number": "INV-2026-0024",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "void",
+      "total_minor": 297500,
+      "currency": "THB",
+      "issued_on": "2026-01-24"
+    },
+    {
+      "id": "inv-25",
+      "number": "INV-2026-0025",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "draft",
+      "total_minor": 305000,
+      "currency": "THB",
+      "issued_on": "2026-01-25"
+    },
+    {
+      "id": "inv-26",
+      "number": "INV-2026-0026",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "issued",
+      "total_minor": 312500,
+      "currency": "THB",
+      "issued_on": "2026-01-26"
+    },
+    {
+      "id": "inv-27",
+      "number": "INV-2026-0027",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "paid",
+      "total_minor": 320000,
+      "currency": "THB",
+      "issued_on": "2026-01-27"
+    },
+    {
+      "id": "inv-28",
+      "number": "INV-2026-0028",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "void",
+      "total_minor": 327500,
+      "currency": "THB",
+      "issued_on": "2026-01-28"
+    },
+    {
+      "id": "inv-29",
+      "number": "INV-2026-0029",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "draft",
+      "total_minor": 335000,
+      "currency": "THB",
+      "issued_on": "2026-02-01"
+    },
+    {
+      "id": "inv-30",
+      "number": "INV-2026-0030",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "issued",
+      "total_minor": 342500,
+      "currency": "THB",
+      "issued_on": "2026-02-02"
+    },
+    {
+      "id": "inv-31",
+      "number": "INV-2026-0031",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "paid",
+      "total_minor": 350000,
+      "currency": "THB",
+      "issued_on": "2026-02-03"
+    },
+    {
+      "id": "inv-32",
+      "number": "INV-2026-0032",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "void",
+      "total_minor": 357500,
+      "currency": "THB",
+      "issued_on": "2026-02-04"
+    },
+    {
+      "id": "inv-33",
+      "number": "INV-2026-0033",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "draft",
+      "total_minor": 365000,
+      "currency": "THB",
+      "issued_on": "2026-02-05"
+    },
+    {
+      "id": "inv-34",
+      "number": "INV-2026-0034",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "issued",
+      "total_minor": 372500,
+      "currency": "THB",
+      "issued_on": "2026-02-06"
+    },
+    {
+      "id": "inv-35",
+      "number": "INV-2026-0035",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "paid",
+      "total_minor": 380000,
+      "currency": "THB",
+      "issued_on": "2026-02-07"
+    },
+    {
+      "id": "inv-36",
+      "number": "INV-2026-0036",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "void",
+      "total_minor": 387500,
+      "currency": "THB",
+      "issued_on": "2026-02-08"
+    },
+    {
+      "id": "inv-37",
+      "number": "INV-2026-0037",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "draft",
+      "total_minor": 395000,
+      "currency": "THB",
+      "issued_on": "2026-02-09"
+    },
+    {
+      "id": "inv-38",
+      "number": "INV-2026-0038",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "issued",
+      "total_minor": 402500,
+      "currency": "THB",
+      "issued_on": "2026-02-10"
+    },
+    {
+      "id": "inv-39",
+      "number": "INV-2026-0039",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "paid",
+      "total_minor": 410000,
+      "currency": "THB",
+      "issued_on": "2026-02-11"
+    },
+    {
+      "id": "inv-40",
+      "number": "INV-2026-0040",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "void",
+      "total_minor": 417500,
+      "currency": "THB",
+      "issued_on": "2026-02-12"
+    },
+    {
+      "id": "inv-41",
+      "number": "INV-2026-0041",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "draft",
+      "total_minor": 425000,
+      "currency": "THB",
+      "issued_on": "2026-02-13"
+    },
+    {
+      "id": "inv-42",
+      "number": "INV-2026-0042",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "issued",
+      "total_minor": 432500,
+      "currency": "THB",
+      "issued_on": "2026-02-14"
+    },
+    {
+      "id": "inv-43",
+      "number": "INV-2026-0043",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "paid",
+      "total_minor": 440000,
+      "currency": "THB",
+      "issued_on": "2026-02-15"
+    },
+    {
+      "id": "inv-44",
+      "number": "INV-2026-0044",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "void",
+      "total_minor": 447500,
+      "currency": "THB",
+      "issued_on": "2026-02-16"
+    },
+    {
+      "id": "inv-45",
+      "number": "INV-2026-0045",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "draft",
+      "total_minor": 455000,
+      "currency": "THB",
+      "issued_on": "2026-02-17"
+    },
+    {
+      "id": "inv-46",
+      "number": "INV-2026-0046",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "issued",
+      "total_minor": 462500,
+      "currency": "THB",
+      "issued_on": "2026-02-18"
+    },
+    {
+      "id": "inv-47",
+      "number": "INV-2026-0047",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "paid",
+      "total_minor": 470000,
+      "currency": "THB",
+      "issued_on": "2026-02-19"
+    },
+    {
+      "id": "inv-48",
+      "number": "INV-2026-0048",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "void",
+      "total_minor": 477500,
+      "currency": "THB",
+      "issued_on": "2026-02-20"
+    },
+    {
+      "id": "inv-49",
+      "number": "INV-2026-0049",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "draft",
+      "total_minor": 485000,
+      "currency": "THB",
+      "issued_on": "2026-02-21"
+    },
+    {
+      "id": "inv-50",
+      "number": "INV-2026-0050",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "issued",
+      "total_minor": 492500,
+      "currency": "THB",
+      "issued_on": "2026-02-22"
+    },
+    {
+      "id": "inv-51",
+      "number": "INV-2026-0051",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "paid",
+      "total_minor": 500000,
+      "currency": "THB",
+      "issued_on": "2026-02-23"
+    },
+    {
+      "id": "inv-52",
+      "number": "INV-2026-0052",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "void",
+      "total_minor": 507500,
+      "currency": "THB",
+      "issued_on": "2026-02-24"
+    },
+    {
+      "id": "inv-53",
+      "number": "INV-2026-0053",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "draft",
+      "total_minor": 515000,
+      "currency": "THB",
+      "issued_on": "2026-02-25"
+    },
+    {
+      "id": "inv-54",
+      "number": "INV-2026-0054",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "issued",
+      "total_minor": 522500,
+      "currency": "THB",
+      "issued_on": "2026-02-26"
+    },
+    {
+      "id": "inv-55",
+      "number": "INV-2026-0055",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "paid",
+      "total_minor": 530000,
+      "currency": "THB",
+      "issued_on": "2026-02-27"
+    },
+    {
+      "id": "inv-56",
+      "number": "INV-2026-0056",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "void",
+      "total_minor": 537500,
+      "currency": "THB",
+      "issued_on": "2026-02-28"
+    },
+    {
+      "id": "inv-57",
+      "number": "INV-2026-0057",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "draft",
+      "total_minor": 545000,
+      "currency": "THB",
+      "issued_on": "2026-03-01"
+    },
+    {
+      "id": "inv-58",
+      "number": "INV-2026-0058",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "issued",
+      "total_minor": 552500,
+      "currency": "THB",
+      "issued_on": "2026-03-02"
+    },
+    {
+      "id": "inv-59",
+      "number": "INV-2026-0059",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "paid",
+      "total_minor": 560000,
+      "currency": "THB",
+      "issued_on": "2026-03-03"
+    },
+    {
+      "id": "inv-60",
+      "number": "INV-2026-0060",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "void",
+      "total_minor": 567500,
+      "currency": "THB",
+      "issued_on": "2026-03-04"
+    },
+    {
+      "id": "inv-61",
+      "number": "INV-2026-0061",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "draft",
+      "total_minor": 575000,
+      "currency": "THB",
+      "issued_on": "2026-03-05"
+    },
+    {
+      "id": "inv-62",
+      "number": "INV-2026-0062",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "issued",
+      "total_minor": 582500,
+      "currency": "THB",
+      "issued_on": "2026-03-06"
+    },
+    {
+      "id": "inv-63",
+      "number": "INV-2026-0063",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "paid",
+      "total_minor": 590000,
+      "currency": "THB",
+      "issued_on": "2026-03-07"
+    },
+    {
+      "id": "inv-64",
+      "number": "INV-2026-0064",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "void",
+      "total_minor": 597500,
+      "currency": "THB",
+      "issued_on": "2026-03-08"
+    },
+    {
+      "id": "inv-65",
+      "number": "INV-2026-0065",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "draft",
+      "total_minor": 605000,
+      "currency": "THB",
+      "issued_on": "2026-03-09"
+    },
+    {
+      "id": "inv-66",
+      "number": "INV-2026-0066",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "issued",
+      "total_minor": 612500,
+      "currency": "THB",
+      "issued_on": "2026-03-10"
+    },
+    {
+      "id": "inv-67",
+      "number": "INV-2026-0067",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "paid",
+      "total_minor": 620000,
+      "currency": "THB",
+      "issued_on": "2026-03-11"
+    },
+    {
+      "id": "inv-68",
+      "number": "INV-2026-0068",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "void",
+      "total_minor": 627500,
+      "currency": "THB",
+      "issued_on": "2026-03-12"
+    },
+    {
+      "id": "inv-69",
+      "number": "INV-2026-0069",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "draft",
+      "total_minor": 635000,
+      "currency": "THB",
+      "issued_on": "2026-03-13"
+    },
+    {
+      "id": "inv-70",
+      "number": "INV-2026-0070",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "issued",
+      "total_minor": 642500,
+      "currency": "THB",
+      "issued_on": "2026-03-14"
+    },
+    {
+      "id": "inv-71",
+      "number": "INV-2026-0071",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "paid",
+      "total_minor": 650000,
+      "currency": "THB",
+      "issued_on": "2026-03-15"
+    },
+    {
+      "id": "inv-72",
+      "number": "INV-2026-0072",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "void",
+      "total_minor": 657500,
+      "currency": "THB",
+      "issued_on": "2026-03-16"
+    },
+    {
+      "id": "inv-73",
+      "number": "INV-2026-0073",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "draft",
+      "total_minor": 665000,
+      "currency": "THB",
+      "issued_on": "2026-03-17"
+    },
+    {
+      "id": "inv-74",
+      "number": "INV-2026-0074",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "issued",
+      "total_minor": 672500,
+      "currency": "THB",
+      "issued_on": "2026-03-18"
+    },
+    {
+      "id": "inv-75",
+      "number": "INV-2026-0075",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "paid",
+      "total_minor": 680000,
+      "currency": "THB",
+      "issued_on": "2026-03-19"
+    },
+    {
+      "id": "inv-76",
+      "number": "INV-2026-0076",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "void",
+      "total_minor": 687500,
+      "currency": "THB",
+      "issued_on": "2026-03-20"
+    },
+    {
+      "id": "inv-77",
+      "number": "INV-2026-0077",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "draft",
+      "total_minor": 695000,
+      "currency": "THB",
+      "issued_on": "2026-03-21"
+    },
+    {
+      "id": "inv-78",
+      "number": "INV-2026-0078",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "issued",
+      "total_minor": 702500,
+      "currency": "THB",
+      "issued_on": "2026-03-22"
+    },
+    {
+      "id": "inv-79",
+      "number": "INV-2026-0079",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "paid",
+      "total_minor": 710000,
+      "currency": "THB",
+      "issued_on": "2026-03-23"
+    },
+    {
+      "id": "inv-80",
+      "number": "INV-2026-0080",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "void",
+      "total_minor": 717500,
+      "currency": "THB",
+      "issued_on": "2026-03-24"
+    },
+    {
+      "id": "inv-81",
+      "number": "INV-2026-0081",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "draft",
+      "total_minor": 725000,
+      "currency": "THB",
+      "issued_on": "2026-03-25"
+    },
+    {
+      "id": "inv-82",
+      "number": "INV-2026-0082",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "issued",
+      "total_minor": 732500,
+      "currency": "THB",
+      "issued_on": "2026-03-26"
+    },
+    {
+      "id": "inv-83",
+      "number": "INV-2026-0083",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "paid",
+      "total_minor": 740000,
+      "currency": "THB",
+      "issued_on": "2026-03-27"
+    },
+    {
+      "id": "inv-84",
+      "number": "INV-2026-0084",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "void",
+      "total_minor": 747500,
+      "currency": "THB",
+      "issued_on": "2026-03-28"
+    },
+    {
+      "id": "inv-85",
+      "number": "INV-2026-0085",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "draft",
+      "total_minor": 755000,
+      "currency": "THB",
+      "issued_on": "2026-04-01"
+    },
+    {
+      "id": "inv-86",
+      "number": "INV-2026-0086",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "issued",
+      "total_minor": 762500,
+      "currency": "THB",
+      "issued_on": "2026-04-02"
+    },
+    {
+      "id": "inv-87",
+      "number": "INV-2026-0087",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "paid",
+      "total_minor": 770000,
+      "currency": "THB",
+      "issued_on": "2026-04-03"
+    },
+    {
+      "id": "inv-88",
+      "number": "INV-2026-0088",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "void",
+      "total_minor": 777500,
+      "currency": "THB",
+      "issued_on": "2026-04-04"
+    },
+    {
+      "id": "inv-89",
+      "number": "INV-2026-0089",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "draft",
+      "total_minor": 785000,
+      "currency": "THB",
+      "issued_on": "2026-04-05"
+    },
+    {
+      "id": "inv-90",
+      "number": "INV-2026-0090",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "issued",
+      "total_minor": 792500,
+      "currency": "THB",
+      "issued_on": "2026-04-06"
+    },
+    {
+      "id": "inv-91",
+      "number": "INV-2026-0091",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "paid",
+      "total_minor": 800000,
+      "currency": "THB",
+      "issued_on": "2026-04-07"
+    },
+    {
+      "id": "inv-92",
+      "number": "INV-2026-0092",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "void",
+      "total_minor": 807500,
+      "currency": "THB",
+      "issued_on": "2026-04-08"
+    },
+    {
+      "id": "inv-93",
+      "number": "INV-2026-0093",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "draft",
+      "total_minor": 815000,
+      "currency": "THB",
+      "issued_on": "2026-04-09"
+    },
+    {
+      "id": "inv-94",
+      "number": "INV-2026-0094",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "issued",
+      "total_minor": 822500,
+      "currency": "THB",
+      "issued_on": "2026-04-10"
+    },
+    {
+      "id": "inv-95",
+      "number": "INV-2026-0095",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "paid",
+      "total_minor": 830000,
+      "currency": "THB",
+      "issued_on": "2026-04-11"
+    },
+    {
+      "id": "inv-96",
+      "number": "INV-2026-0096",
+      "customer": {
+        "name": "Ada Lovelace"
+      },
+      "status": "void",
+      "total_minor": 837500,
+      "currency": "THB",
+      "issued_on": "2026-04-12"
+    },
+    {
+      "id": "inv-97",
+      "number": "INV-2026-0097",
+      "customer": {
+        "name": "Grace Hopper"
+      },
+      "status": "draft",
+      "total_minor": 845000,
+      "currency": "THB",
+      "issued_on": "2026-04-13"
+    },
+    {
+      "id": "inv-98",
+      "number": "INV-2026-0098",
+      "customer": {
+        "name": "Linus Torvalds"
+      },
+      "status": "issued",
+      "total_minor": 852500,
+      "currency": "THB",
+      "issued_on": "2026-04-14"
+    },
+    {
+      "id": "inv-99",
+      "number": "INV-2026-0099",
+      "customer": {
+        "name": "Margaret Hamilton"
+      },
+      "status": "paid",
+      "total_minor": 860000,
+      "currency": "THB",
+      "issued_on": "2026-04-15"
+    },
+    {
+      "id": "inv-100",
+      "number": "INV-2026-0100",
+      "customer": {
+        "name": "Ken Thompson"
+      },
+      "status": "void",
+      "total_minor": 867500,
+      "currency": "THB",
+      "issued_on": "2026-04-16"
+    }
+  ],
+  "pagination": {
+    "kind": "offset",
+    "page": 1,
+    "perPage": 25,
+    "total": 125,
+    "pageCount": 5
+  }
+}
