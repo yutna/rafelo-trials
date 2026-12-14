@@ -4,6 +4,10 @@
   },
   "invoices": {
     "title": "Invoices",
+    "new": "New invoice",
+    "create": "Create invoice",
+    "created": "Invoice {{number}} created.",
+    "back": "Back",
     "caption": "Invoice list",
     "empty": "No invoices yet.",
     "number": "Invoice number",
@@ -14,7 +18,9 @@
     "statuses": {
       "draft": "Draft",
       "issued": "Issued",
+      "open": "Open",
       "paid": "Paid",
+      "cancelled": "Cancelled",
       "void": "Void"
     },
     "pagination": "Pagination",
