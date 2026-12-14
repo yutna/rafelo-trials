@@ -1,0 +1,10 @@
+{
+  "grants": [
+    "drift:invoice:create",
+    "drift:invoice:read",
+    "example_orders:order:create",
+    "example_orders:order:export",
+    "example_orders:order:read",
+    "example_orders:order:update"
+  ]
+}

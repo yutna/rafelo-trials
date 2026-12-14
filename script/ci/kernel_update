@@ -1,0 +1,1653 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "active_support/inflector"
+require "fileutils"
+require "json"
+require "open-uri"
+require "open3"
+require "optparse"
+require "set"
+require "shellwords"
+require "timeout"
+require "tmpdir"
+require "yaml"
+
+require_relative "payload_paths"
+
+# Three-way merge of a new Rafelo kernel release into an adopted app (GEN-07,
+# ADR-27, ADR-28). Both releases are rendered with the adopter's namespace
+# before the merge; the kernel brand `Rafelo` stays in kernel-owned names.
+module KernelUpdate
+  REPOSITORY = ENV.fetch("RAFELO_REPOSITORY", "yutna/rafelo")
+
+  DEFAULT_PATHS = %w[
+    engines/core
+    script/ci
+    script/contracts
+    script/docs
+    playwright.config.ts
+    vite.config.mts
+    vitest.config.mts
+    vitest.setup.ts
+    bin/check
+    bin/kernel_update
+    spec/fixtures/budgets
+    spec/fixtures/hostile_urls.json
+    spec/fixtures/migrations
+    spec/rails_helper.rb
+    spec/spec_helper.rb
+    spec/core
+    spec/generators
+    spec/upstream
+    app/controllers/core
+    .kamal/secrets.example
+    docs/deployment.md
+    docs/operations/audit.md
+    docs/operations/backup-restore.md
+    docs/operations/database-roles.md
+    docs/operations/monitoring.md
+    .rubocop.yml
+    .dependency-cruiser.cjs
+    .prettierignore
+    .prettierrc.json
+    eslint.config.mjs
+    config/audit_exceptions.yml
+    config/budgets.yml
+    config/check_cache.yml
+    config/ci.rb
+    config/ci_time.yml
+    config/contracts/_shared.json
+    config/docs.yml
+    config/errors.yml
+    config/production_routes.yml
+    config/ratchets.yml
+    package.yml
+    packwerk.yml
+    docs/contracts.md
+    spec/enforcement
+    .github
+  ].freeze
+
+  # App-owned paths a template update may refresh only with --app-owned; the
+  # default pass leaves them alone (GEN-07). These are the paths the template
+  # renders with the app's namespace and the adopter owns after adoption.
+  # `docs/architecture/04_contracts.md` is app-owned because the CT-01 table
+  # names every shared prop key, so a new key must reach the adopter's spec
+  # copy or docs:check fails (CT-01, CT-09). `renovate.json5` stays beside
+  # `renovate.json` so a pre-v0.60.0 app can be migrated without touching its
+  # content (WF-06). A `#` inside this literal is a word, not a comment, so
+  # keep every comment outside it (#1357).
+  APP_OWNED_PATHS = %w[
+    AGENTS.md
+    .env.ci.production
+    app/controllers/application_controller.rb
+    app/controllers/sessions_controller.rb
+    app/frontend
+    app/models
+    app/policies
+    app/props
+    bin/docker-entrypoint
+    config/application.rb
+    config/contracts/pages
+    config/core.yml
+    config/database.yml
+    config/deploy.multi.yml
+    config/deploy.yml
+    config/environments
+    config/frontend_react.mts
+    config/initializers
+    config/locales
+    config/locales.yml
+    config/monitoring
+    config/permission_mapping.yml
+    config/puma.rb
+    config/queue.yml
+    config/routes.rb
+    config/storage.yml
+    config/upstreams.yml
+    docs/architecture/04_contracts.md
+    .devcontainer
+    Dockerfile
+    e2e
+    engines/design_system/e2e
+    lib/tasks
+    package-lock.json
+    package.json
+    renovate.json
+    renovate.json5
+    script/ops/database_roles.sql
+    script/ops/restore_drill
+    spec/config
+    spec/contracts
+    spec/i18n
+    spec/patches
+    spec/requests
+    spec/support
+    spec/tasks
+  ].freeze
+
+  # The example engines are optional (GEN-08) and are never updated.
+  UNTOUCHED_PREFIXES = %w[engines/example_ .opencode/ script/ci/adoption].freeze
+
+  CONFLICT_START = /^<{7}/
+  CONFLICT_END = /^>{7}/
+
+  # The pass record proves to `--continue` that a merge ran. It lives under
+  # tmp/ so an interrupted pass never leaves an untracked file for the adopter
+  # to commit, and it is removed when the pass completes (#1581, GEN-07).
+  JOURNAL = File.join("tmp", "kernel_update.json").freeze
+  JOURNAL_FORMAT = "rafelo-kernel-update/1"
+  # A record with any other phase was written by an updater this one does not
+  # understand, or was edited by hand; it proves nothing (#2254, F5).
+  JOURNAL_PHASES = %w[merging conflicted merged].freeze
+
+  # The documentation placeholder is assembled so the updater itself never
+  # carries a literal placeholder name into an adopted app (GEN-07).
+  APP_PLACEHOLDER = %w[A c m e].join.freeze
+
+  class Error < StandardError; end
+
+  # The app tree is not trusted: the updater writes only through paths whose
+  # existing components are real entries below the root it opened. A managed
+  # path with a symlink component is refused before anything reads or writes
+  # through it, so a tree someone else supplied cannot redirect a write
+  # outside the checkout (#1590, SEC-13). A symlink is refused even when it
+  # points inside the tree: the updater never creates one at a managed path.
+  class AppTree
+    def initialize(root)
+      @root = File.realpath(root)
+    end
+
+    def path(relative)
+      relative = relative.to_s
+      parts = relative.split("/")
+      if relative.empty? || relative.start_with?("/") ||
+          parts.any? { |part| part.empty? || part == "." || part == ".." || part.include?("\0") }
+        raise Error, "refusing the managed path #{relative.inspect}: it leaves the app root"
+      end
+
+      current = @root
+      parts.each_with_index do |part, index|
+        current = File.join(current, part)
+        stat = begin
+          File.lstat(current)
+        rescue Errno::ENOENT
+          break
+        end
+        name = current.delete_prefix("#{@root}/")
+        if stat.symlink?
+          raise Error,
+            "refusing the managed path #{relative}: #{name} is a symlink; " \
+            "replace it with a real file or directory and run the update again"
+        end
+        if index < parts.length - 1 && !stat.directory?
+          raise Error, "refusing the managed path #{relative}: #{name} is not a directory"
+        end
+      end
+
+      File.join(@root, relative)
+    end
+  end
+
+  class Release
+    attr_reader :root, :version
+
+    def initialize(version:, source: nil, workspace:)
+      @version = version
+      @root = source ? local_source(source) : download(workspace)
+      verify_version!
+      @manifest = load_manifest
+    end
+
+    def file(relative)
+      path = File.join(root, KernelUpdate.source_path(relative))
+      File.file?(path) ? path : nil
+    end
+
+    def files_under(relative)
+      source = KernelUpdate.source_path(relative)
+      full = File.join(root, source)
+      files = if File.file?(full)
+        [ relative ]
+      elsif Dir.exist?(full)
+        Dir.glob(File.join(full, "**", "*"), File::FNM_DOTMATCH).select { |path| File.file?(path) }
+          .map { |path| File.join(relative, path.delete_prefix("#{full}/")) }
+      else
+        []
+      end
+
+      files.reject { |path| KernelUpdate.untouched?(path) || KernelUpdate.junk?(path) || !shipped?(path) }.sort
+    end
+
+    def shipped?(relative)
+      # A release without a payload predates the filter; it ships everything it
+      # contains. A present but empty payload is a broken release, not a free
+      # pass for every path.
+      return true if @manifest.nil?
+
+      shipped_paths.include?(relative)
+    end
+
+    def mode_for(relative)
+      return "github" if relative == ".github" || relative.start_with?(".github/")
+
+      entry = Array(@manifest).select { |candidate| KernelUpdate.covers?(candidate.fetch("source"), relative) }
+        .max_by { |candidate| candidate.fetch("source").length }
+      entry ? entry.fetch("mode", "copy") : fallback_mode(relative)
+    end
+
+    private
+
+    def local_source(source)
+      path = File.expand_path(source)
+      raise Error, "release source is missing: #{path}" unless Dir.exist?(path)
+
+      path
+    end
+
+    def download(workspace)
+      directory = Dir.mktmpdir("rafelo-release-#{version}-", workspace)
+      archive = File.join(directory, "release.tar.gz")
+      url = "https://github.com/#{REPOSITORY}/archive/refs/tags/v#{version}.tar.gz"
+
+      begin
+        URI.open(url, "rb", read_timeout: 60, open_timeout: 20) do |input|
+          IO.copy_stream(input, archive)
+        end
+      rescue OpenURI::HTTPError => error
+        raise Error, "release v#{version} is not available: #{error.message}"
+      end
+
+      begin
+        output, error_output, status = Open3.capture3("tar", "-xzf", archive, "-C", directory)
+      rescue SystemCallError => error
+        raise Error, "release v#{version} could not be unpacked: #{error.message}"
+      end
+      unless status.success?
+        raise Error, "release v#{version} could not be unpacked:\n#{output.strip}#{error_output.strip}"
+      end
+      candidates = Dir.children(directory).reject { |entry| entry == File.basename(archive) }
+      raise Error, "release v#{version} has no source directory" unless candidates.length == 1
+
+      File.join(directory, candidates.first)
+    end
+
+    def verify_version!
+      path = File.join(root, "VERSION")
+      raise Error, "release v#{version} has no VERSION" unless File.file?(path)
+
+      actual = File.read(path).strip
+      raise Error, "release source is v#{actual}, expected v#{version}" unless actual == version
+    end
+
+    def load_manifest
+      path = File.join(root, "template", "payload.yml")
+      return nil unless File.file?(path)
+
+      manifest = YAML.safe_load_file(path, aliases: false)
+      paths = manifest.is_a?(Hash) ? manifest["paths"] : nil
+      unless paths.is_a?(Array) && paths.any?
+        raise Error, "release payload has no paths: #{path}"
+      end
+
+      paths
+    rescue Psych::Exception => error
+      raise Error, "release v#{version} has an unreadable payload: #{path}: #{error.message}"
+    end
+
+    # The payload is the list of files the template actually copied. A broader
+    # updater path must not add a file the adopter never received (the v0.37
+    # grant-catalog spec was the first such conflict).
+    def shipped_paths
+      @shipped_paths ||= Array(@manifest).flat_map do |entry|
+        source = entry.fetch("source")
+        destination = entry.fetch("destination", source)
+        full = File.join(root, KernelUpdate.source_path(source))
+        files = if File.file?(full)
+          [ source ]
+        elsif Dir.exist?(full)
+          Dir.glob(File.join(full, "**", "*"), File::FNM_DOTMATCH).select { |path| File.file?(path) }
+            .map { |path| File.join(source, path.delete_prefix("#{full}/")) }
+        else
+          []
+        end
+
+        files.reject { |file| KernelUpdate.junk?(file) || excluded?(entry, file.delete_prefix("#{source}/")) }
+          .map { |file| destination + file.delete_prefix(source) }
+          .reject { |file| KernelUpdate.untouched?(file) }
+      end.to_set
+    end
+
+    def excluded?(entry, relative)
+      Rafelo::PayloadPaths.excluded?(relative, entry["exclude"])
+    end
+
+    def fallback_mode(relative)
+      case relative
+      when %r{\A(?:config|bin)/} then "app"
+      when "AGENTS.md" then "app"
+      when %r{\Adocs/} then "placeholder"
+      else "copy"
+      end
+    end
+  end
+
+  class Update
+    Result = Struct.new(:relative, :status, :conflict, keyword_init: true)
+
+    attr_reader :results
+
+    def initialize(root:, base:, target:, includes:, namespace:, slug:, app_owned: false,
+                   migrate_generated: false)
+      @root = root
+      @base = base
+      @target = target
+      @includes = includes
+      @namespace = namespace
+      @slug = slug
+      @app_owned = app_owned
+      @migrate_generated = migrate_generated
+      @tree = AppTree.new(root)
+      @results = []
+    end
+
+    def paths
+      @paths ||= (
+        DEFAULT_PATHS +
+        (@app_owned ? APP_OWNED_PATHS : []) +
+        @includes.map { |folder| "engines/#{folder}" } +
+        (@includes.any? { |folder| folder.start_with?("design_system/") } ? [ "engines/design_system/api.d.ts" ] : [])
+      ).uniq
+    end
+
+    def run
+      load_app_inflections
+      migrate_renamed_paths
+      paths.each do |path|
+        fresh = @target.files_under(path) - @base.files_under(path)
+        stale = @base.files_under(path) - @target.files_under(path)
+        changed = @base.files_under(path) & @target.files_under(path)
+        (fresh + stale + changed).uniq.each { |relative| merge(relative) }
+      end
+      migrate_synthetic_grants
+      if @migrate_generated
+        migrate_generated_props
+        migrate_generated_controllers
+        migrate_generated_frontend_imports
+      end
+      self
+    end
+
+    # The synthetic grants in config/grants.json are kernel-owned test data; a
+    # module's grants are app-owned. A release may rename or replace a
+    # synthetic key (#2569); apply that delta while keeping every key the
+    # app's manifests declare and every custom grant outside the base
+    # release's synthetic set (#2579: a key is classified by its name, so a
+    # custom grant equal to a base synthetic is replaced unless an app
+    # manifest declares it). The file itself is app-owned, so this is a
+    # content migration, not a file merge.
+    def migrate_synthetic_grants
+      app_path = @tree.path("config/grants.json")
+      base_path = @base.file("config/grants.json")
+      target_path = @target.file("config/grants.json")
+      app_document, app_problem = KernelUpdate.read_grants_document(app_path)
+      base_document, base_problem = KernelUpdate.read_grants_document(base_path)
+      target_document, target_problem = KernelUpdate.read_grants_document(target_path)
+      declared, declared_problem = KernelUpdate.read_manifest_keys(@root)
+      base_declared, base_declared_problem = KernelUpdate.read_manifest_keys(@base.root)
+      target_declared, target_declared_problem = KernelUpdate.read_manifest_keys(@target.root)
+
+      problem = [
+        grants_problem(app_problem, "config/grants.json"),
+        grants_problem(base_problem, "config/grants.json", "the base release #{@base.version}"),
+        grants_problem(target_problem, "config/grants.json", "the target release #{@target.version}"),
+        manifest_problem(declared_problem),
+        manifest_problem(base_declared_problem, "the base release #{@base.version}"),
+        manifest_problem(target_declared_problem, "the target release #{@target.version}")
+      ].compact.first
+      if problem
+        puts "kernel_update: skipped the synthetic grants: #{problem}; " \
+             "fix it and run bin/kernel_update #{@target.version} --base-version #{@base.version}"
+        return
+      end
+
+      app_grants = app_document.fetch("grants")
+      base_grants = base_document.fetch("grants")
+      target_grants = target_document.fetch("grants")
+      base_synthetic = base_grants - base_declared
+      target_synthetic = target_grants - target_declared
+      rebuilt = (app_grants - (base_synthetic - declared) + target_synthetic).uniq.sort
+      return if rebuilt == app_grants
+
+      # The file is app-owned: replace only its `grants` member and keep every
+      # other top-level key and the document's order (#2578).
+      File.write(app_path, JSON.pretty_generate(app_document.merge("grants" => rebuilt)) + "\n")
+      results << Result.new(relative: "config/grants.json", status: "migrated")
+    end
+
+    def grants_problem(problem, path, context = nil)
+      return unless problem
+
+      reason = problem == :missing ? "missing" : "malformed"
+      "#{path} is #{reason}#{context ? " in #{context}" : ""}"
+    end
+
+    def manifest_problem(problem, context = nil)
+      return unless problem
+
+      reason = problem.fetch(:reason) == :missing ? "missing" : "malformed"
+      "#{problem.fetch(:path)} is #{reason}#{context ? " in #{context}" : ""}"
+    end
+
+    # v0.60.0 renamed the app-owned Renovate config to strict JSON. Move an
+    # unchanged pre-v0.60.0 file to the new name so the adopter keeps one
+    # config and the new docs toolchain can read it (WF-06).
+    def migrate_renamed_paths
+      return unless @app_owned
+
+      { "renovate.json5" => "renovate.json" }.each do |old_name, new_name|
+        old_path = @tree.path(old_name)
+        new_path = @tree.path(new_name)
+        next unless File.file?(old_path) && !File.exist?(new_path)
+
+        FileUtils.mv(old_path, new_path)
+        results << Result.new(relative: new_name, status: "renamed")
+      end
+    end
+
+    # The v0.26 page generator wrote Current.session&.id into the props
+    # object. The v0.27 kernel passes the session id through PageContext, so
+    # an unchanged generated props object is migrated in place; a customized
+    # one is left for the adopter to review.
+    def migrate_generated_props
+      Dir[File.join(@root, "engines", "*", "app", "props", "**", "*.rb")].sort.each do |found|
+        relative = found.delete_prefix("#{@root}/")
+        next if KernelUpdate.untouched?(relative)
+
+        path = @tree.path(relative)
+        body = File.read(path)
+        next unless generated_props?(body, relative)
+
+        File.write(path, body.gsub("Rafelo::Core::Current.session&.id", "context.session_id"))
+        results << Result.new(relative: relative, status: "migrated")
+      end
+    end
+
+    def migrate_generated_controllers
+      Dir[File.join(@root, "engines", "*", "app", "controllers", "**", "*_controller.rb")].sort.each do |found|
+        relative = found.delete_prefix("#{@root}/")
+        next if KernelUpdate.untouched?(relative)
+
+        path = @tree.path(relative)
+        body = File.read(path)
+        next unless generated_controller?(body, relative)
+        next unless body.include?("def create") && !body.match?(/^\s*throttle /)
+
+        engine = relative.split("/")[1]
+        actions = %w[create update].select { |action| body.match?(/^\s*def #{action}\b/) }
+        next if actions.empty?
+
+        line = "      throttle to: 30, within: 1.minute, only: %i[#{actions.join(' ')}], name: \"#{engine}/write\"\n"
+        migrated = body.sub(/^(\s*class .*< .*\n)/, "\\1#{line}")
+        next if migrated == body
+
+        File.write(path, migrated)
+        results << Result.new(relative: relative, status: "migrated")
+      end
+    end
+
+    # v0.89.0's page generator imports design_system controls by their own
+    # path; a page that imports the public barrel loads every control it
+    # re-exports (tabs, toast, text field), which breaks the FE-16 page budget
+    # (#2524). Generated frontend files from earlier releases are rewritten to
+    # the same per-component imports; an import with a name this map does not
+    # know is left alone.
+    DESIGN_SYSTEM_PUBLIC_IMPORTS = {
+      "Button" => "@design_system/button",
+      "ComboBox" => "@design_system/combobox",
+      "ConfirmDialog" => "@design_system/confirm_dialog",
+      "DataTable" => "@design_system/data_table",
+      "DateField" => "@design_system/date_field",
+      "Deferred" => "@design_system/deferred",
+      "Dialog" => "@design_system/dialog",
+      "EmptyState" => "@design_system/empty_state",
+      "ErrorBoundary" => "@design_system/error_boundary",
+      "FilterBar" => "@design_system/filter_bar",
+      "HiddenField" => "@design_system/hidden_field",
+      "Icon" => "@design_system/icon",
+      "Image" => "@design_system/image",
+      "Menu" => "@design_system/menu",
+      "Pagination" => "@design_system/pagination",
+      "Select" => "@design_system/select",
+      "Skeleton" => "@design_system/skeleton",
+      "Tabs" => "@design_system/tabs",
+      "TextField" => "@design_system/text_field",
+      "Toast" => "@design_system/toast",
+      "Chart" => "@design_system/chart",
+      "I18nProvider" => "@design_system/i18n_provider",
+      "useLocale" => "@design_system/i18n_provider",
+      "hrefSchema" => "@design_system/safe_url",
+      "isAppPath" => "@design_system/safe_url",
+      "isSafeUrl" => "@design_system/safe_url",
+      "calendarFor" => "@design_system/formatters",
+      "formatDate" => "@design_system/formatters",
+      "formatDateTime" => "@design_system/formatters",
+      "formatMoney" => "@design_system/formatters",
+      "formatNumber" => "@design_system/formatters",
+      "isValidIsoDate" => "@design_system/formatters",
+      "Link" => "@design_system/link",
+      "focusFirstError" => "@design_system/focus_first_error"
+    }.freeze
+    DESIGN_SYSTEM_PUBLIC_TYPES = {
+      "Href" => "@design_system/safe_url",
+      "ChartOption" => "@design_system/chart.types"
+    }.freeze
+    # Only the import statements the v0.87.0/v0.88.0 page generator wrote are
+    # rewritten. A hand-written or customized file keeps its own barrel import:
+    # rewriting it could reorder its design_system imports and break
+    # perfectionist/sort-imports in an app the updater must not edit (#2526
+    # audit round 3).
+    GENERATED_PUBLIC_IMPORTS = [
+      { values: %w[Link], types: %w[Href] },
+      { values: %w[EmptyState], types: [] },
+      { values: %w[TextField], types: [] },
+      { values: %w[Button Link focusFirstError], types: %w[Href] },
+      { values: %w[Button Link], types: %w[Href] }
+    ].freeze
+
+    def migrate_generated_frontend_imports
+      Dir[File.join(@root, "engines", "*", "app", "frontend",
+                    "{pages,screens,containers,components}", "**", "*.{ts,tsx}")].sort.each do |found|
+        relative = found.delete_prefix("#{@root}/")
+        next if KernelUpdate.untouched?(relative)
+
+        path = @tree.path(relative)
+        body = File.read(path)
+        next unless body.include?('"@design_system/public"')
+        next if body.match?(%r{from "@design_system/(?!public")})
+
+        migrated = rewrite_generated_frontend_imports(body)
+        next if migrated == body
+
+        File.write(path, migrated)
+        results << Result.new(relative: relative, status: "migrated")
+      end
+    end
+
+    def rewrite_generated_frontend_imports(body)
+      type_lines = []
+      rewritten = body.gsub(/^import\s*\{([^}]*)\}\s*from\s*"@design_system\/public";\n/) do
+        names = Regexp.last_match(1).split(",").map(&:strip).reject(&:empty?)
+        values, types = names.partition { |name| !name.start_with?("type ") }
+        types = types.map { |name| name.delete_prefix("type ").strip }
+        next Regexp.last_match(0) unless generated_public_import?(values, types)
+
+        mapped_values = values.map { |name| [ name, DESIGN_SYSTEM_PUBLIC_IMPORTS[name] ] }
+        mapped_types = types.map { |name| [ name, DESIGN_SYSTEM_PUBLIC_TYPES[name] ] }
+        if mapped_values.any? { |_, source| source.nil? } || mapped_types.any? { |_, source| source.nil? }
+          Regexp.last_match(0)
+        else
+          mapped_types.group_by { |_, source| source }.sort.each do |source, group|
+            type_lines << "import type { #{group.map(&:first).join(', ')} } from \"#{source}\";"
+          end
+          mapped_values.group_by { |_, source| source }.sort.map do |source, group|
+            "import { #{group.map(&:first).join(', ')} } from \"#{source}\";"
+          end.join("\n") + "\n"
+        end
+      end
+      rewritten = insert_type_imports(rewritten, type_lines) if type_lines.any?
+      rewritten
+    end
+
+    def generated_public_import?(values, types)
+      GENERATED_PUBLIC_IMPORTS.any? do |set|
+        values.sort == set[:values].sort && types.sort == set[:types].sort
+      end
+    end
+
+    # The type imports lead the file's import block, sorted by module path the
+    # way perfectionist/sort-imports orders them.
+    def insert_type_imports(body, lines)
+      existing = body[/\A(?:import type [^\n]*;\n)+\n?/]
+      block = existing.to_s.lines.map(&:chomp).reject(&:empty?)
+      block = (block + lines).uniq.sort_by { |line| line[/from "([^"]+)"/, 1].to_s }
+      "#{block.join("\n")}\n\n#{body.delete_prefix(existing.to_s)}"
+    end
+
+    def generated_props?(body, path)
+      match = path.match(%r{\Aengines/[^/]+/app/props/([^/]+)/([^/]+)/([^/]+)_(new|edit)_props\.rb\z})
+      return false unless match
+
+      _app_ns, mod, plural, action = match.captures
+      module_class = module_class_from(body, mod)
+      return false unless module_class
+
+      singular = singularize(plural)
+      expected = action == "new" ? new_props_template(module_class, mod, plural) : edit_props_template(module_class, mod, plural, singular)
+      normalize_body(body) == normalize_body(expected)
+    end
+
+    def generated_controller?(body, path)
+      match = path.match(%r{\Aengines/([^/]+)/app/controllers/([^/]+)/([^/]+)/([^/]+)_controller\.rb\z})
+      return false unless match
+
+      engine, _app_ns, mod, plural = match.captures
+      actions = body.scan(/^\s*def (\w+)/).flatten
+      return false if actions.empty? || (actions - %w[index show new create edit update]).any?
+
+      module_class = module_class_from(body, mod)
+      return false unless module_class
+
+      expected = controller_template(engine, module_class, mod, plural, actions)
+      normalize_body(body) == normalize_body(expected)
+    end
+
+    def controller_template(engine, module_class, mod, plural, actions)
+      singular = singularize(plural)
+      methods = []
+      methods << controller_index(module_class, mod, plural, singular) if actions.include?("index")
+      methods << controller_show(module_class, mod, plural, singular) if actions.include?("show")
+      methods << controller_new(module_class, mod, plural, singular) if actions.include?("new")
+      methods << controller_create(module_class, mod, plural, singular) if actions.include?("create")
+      methods << controller_edit(module_class, mod, plural, singular) if actions.include?("edit")
+      methods << controller_update(module_class, mod, plural, singular) if actions.include?("update")
+
+      <<~RUBY
+        # frozen_string_literal: true
+
+        module #{module_class}
+          class #{camelize(plural)}Controller < Rafelo::Core::BaseController
+            layout "application"
+
+        #{methods.join("\n\n")}
+          end
+        end
+      RUBY
+    end
+
+    def controller_index(module_class, mod, plural, singular)
+      <<~RUBY
+        def index
+          authorize :#{singular}, :index?, policy_class: #{module_class}::#{camelize(singular)}Policy
+          query = Rafelo::Core::ListQuery.from(params, sort: %w[id label], filters: {})
+          items = gateway(#{module_class}::#{camelize(plural)}Gateway).list(
+            page: query.page, per_page: query.per_page
+          )
+          render_page "#{mod}/#{plural}/index", props: #{module_class}::#{camelize(plural)}IndexProps.new(
+            context: page_context, items: items, query: query
+          )
+        end
+      RUBY
+    end
+
+    def controller_show(module_class, mod, plural, singular)
+      <<~RUBY
+        def show
+          authorize :#{singular}, :show?, policy_class: #{module_class}::#{camelize(singular)}Policy
+          render_page "#{mod}/#{plural}/show", props: #{module_class}::#{camelize(plural)}ShowProps.new(context: page_context, id: params[:id].to_s)
+        end
+      RUBY
+    end
+
+    def controller_new(module_class, mod, plural, singular)
+      <<~RUBY
+        def new
+          authorize :#{singular}, :new?, policy_class: #{module_class}::#{camelize(singular)}Policy
+          render_page "#{mod}/#{plural}/new", props: #{module_class}::#{camelize(plural)}NewProps.new(context: page_context)
+        end
+      RUBY
+    end
+
+    def controller_create(module_class, mod, plural, singular)
+      <<~RUBY
+        def create
+          authorize :#{singular}, :create?, policy_class: #{module_class}::#{camelize(singular)}Policy
+          form = #{module_class}::#{camelize(singular)}Form.new(params.permit(:name, :token))
+          back = page_context.urls.route(:#{mod}, :new_#{singular})
+          if form.invalid?
+            return redirect_after_write(back, errors: form.error_messages)
+          end
+
+          Rafelo::Core::IdempotencyClaim.call(
+            self,
+            token: form.token,
+            payload: form.payload,
+            back: back
+          ) do |idempotency_key|
+            created = gateway(#{module_class}::#{camelize(plural)}Gateway).create(
+              payload: form.payload, idempotency_key: idempotency_key
+            )
+            request.env["rafelo.audit.upstream_id"] = created.id.to_s if created.respond_to?(:id)
+            redirect_after_write(page_context.urls.route(:#{mod}, :#{plural}), notice: "Created.")
+          end
+        rescue Rafelo::Core::ValidationFailed => error
+          redirect_after_write(back, errors: form.translate(error.field_codes))
+        rescue Rafelo::Core::ApplicationError => error
+          raise unless error.code == "resource.conflict"
+
+          redirect_after_write(back, errors: { "base" => I18n.t("core.errors.fields.conflict") })
+        end
+      RUBY
+    end
+
+    def controller_edit(module_class, mod, plural, singular)
+      <<~RUBY
+        def edit
+          authorize :#{singular}, :edit?, policy_class: #{module_class}::#{camelize(singular)}Policy
+          render_page "#{mod}/#{plural}/edit", props: #{module_class}::#{camelize(plural)}EditProps.new(context: page_context, id: params[:id].to_s)
+        end
+      RUBY
+    end
+
+    def controller_update(module_class, mod, plural, singular)
+      <<~RUBY
+        def update
+          authorize :#{singular}, :update?, policy_class: #{module_class}::#{camelize(singular)}Policy
+          form = #{module_class}::#{camelize(singular)}Form.new(params.permit(:name, :token))
+          back = page_context.urls.route(:#{mod}, :edit_#{singular}, id: params[:id])
+          if form.invalid?
+            return redirect_after_write(back, errors: form.error_messages)
+          end
+
+          Rafelo::Core::IdempotencyClaim.call(
+            self,
+            token: form.token,
+            payload: form.payload.merge(id: params[:id].to_s),
+            back: back
+          ) do |idempotency_key|
+            updated = gateway(#{module_class}::#{camelize(plural)}Gateway).update(
+              id: params[:id].to_s, payload: form.payload, idempotency_key: idempotency_key
+            )
+            request.env["rafelo.audit.upstream_id"] = updated.id.to_s if updated.respond_to?(:id)
+            redirect_after_write(page_context.urls.route(:#{mod}, :#{singular}, id: params[:id]), notice: "Updated.")
+          end
+        rescue Rafelo::Core::ValidationFailed => error
+          redirect_after_write(back, errors: form.translate(error.field_codes))
+        rescue Rafelo::Core::ApplicationError => error
+          raise unless error.code == "resource.conflict"
+
+          redirect_after_write(back, errors: { "base" => I18n.t("core.errors.fields.conflict") })
+        end
+      RUBY
+    end
+
+    def new_props_template(module_class, mod, plural)
+      <<~RUBY
+        # frozen_string_literal: true
+
+        module #{module_class}
+          class #{camelize(plural)}NewProps < Rafelo::Core::PageProps
+            def envelope
+              {
+                data: {
+                  createHref: context.urls.route(:#{mod}, :#{plural}),
+                  indexHref: context.urls.route(:#{mod}, :#{plural})
+                },
+                meta: { formToken: Rafelo::Core::FormToken.issue(session_id: Rafelo::Core::Current.session&.id) },
+                query: {},
+                pagination: nil,
+                can: {}
+              }
+            end
+          end
+        end
+      RUBY
+    end
+
+    def edit_props_template(module_class, mod, plural, singular)
+      <<~RUBY
+        # frozen_string_literal: true
+
+        module #{module_class}
+          class #{camelize(plural)}EditProps < Rafelo::Core::PageProps
+            def initialize(context:, id:)
+              super(context: context)
+              @id = id
+            end
+
+            def envelope
+              {
+                data: {
+                  #{singular}: { id: @id, name: @id },
+                  updateHref: context.urls.route(:#{mod}, :#{singular}, id: @id),
+                  showHref: context.urls.route(:#{mod}, :#{singular}, id: @id)
+                },
+                meta: { formToken: Rafelo::Core::FormToken.issue(session_id: Rafelo::Core::Current.session&.id) },
+                query: {},
+                pagination: nil,
+                can: {}
+              }
+            end
+          end
+        end
+      RUBY
+    end
+
+    def normalize_body(body)
+      body.lines.map(&:strip).reject(&:empty?).join("\n")
+    end
+
+    # Read inflections instead of executing app initializers in the updater:
+    # a Rails-dependent initializer must not abort an update, and an app may
+    # keep them in application.rb, another initializer, or an engine.
+    def load_app_inflections
+      patterns = [
+        File.join(@root, "config", "application.rb"),
+        File.join(@root, "config", "initializers", "*.rb"),
+        File.join(@root, "engines", "*", "config", "initializers", "*.rb")
+      ]
+      patterns.flat_map { |pattern| Dir[pattern] }.uniq.each do |path|
+        source = File.read(path).lines.map { |line| line.sub(/\s+#.*$/, "") }.reject { |line| line.lstrip.start_with?("#") }.join
+        source.scan(/inflect\.acronym\(?\s*["']([^"']+)["']\s*\)?/).flatten.each do |acronym|
+          ActiveSupport::Inflector.inflections { |inflect| inflect.acronym(acronym) }
+        end
+        source.scan(/inflect\.irregular\(?\s*["']([^"']+)["'],\s*["']([^"']+)["']\s*\)?/).each do |single, plural|
+          ActiveSupport::Inflector.inflections { |inflect| inflect.irregular(single, plural) }
+        end
+      end
+    end
+
+    def module_class_from(body, mod)
+      module_class = body[/^module ([A-Z]\w*(?:::[A-Z]\w*)*)$/, 1]
+      return unless module_class
+
+      expected = "#{@namespace}::#{camelize(mod)}"
+      module_class if module_class == expected
+    end
+
+    def camelize(name)
+      ActiveSupport::Inflector.camelize(name)
+    end
+
+    def singularize(name)
+      ActiveSupport::Inflector.singularize(name)
+    end
+
+    def conflicts?
+      results.any?(&:conflict)
+    end
+
+    private
+
+    def app_owned?(relative)
+      APP_OWNED_PATHS.any? { |path| relative == path || relative.start_with?("#{path}/") }
+    end
+
+    def merge(relative)
+      local_path = @tree.path(relative)
+      local = File.file?(local_path) ? File.binread(local_path) : nil
+      base = rendered(@base, relative)
+      target = rendered(@target, relative)
+
+      if app_owned?(relative) && !same_content?(local, base)
+        results << Result.new(relative: relative, status: "kept")
+        return
+      end
+
+      return if same_content?(base, target) && same_content?(local, base)
+      if same_content?(local, target)
+        results << Result.new(relative: relative, status: "kept")
+        return
+      end
+
+      if same_content?(local, base)
+        if target.nil?
+          FileUtils.rm_f(local_path)
+          results << Result.new(relative: relative, status: "deleted")
+        else
+          write(local_path, target, file_mode(@target, relative) || local_mode(local_path))
+          results << Result.new(relative: relative, status: "updated")
+        end
+        return
+      end
+
+      if same_content?(base, target)
+        results << Result.new(relative: relative, status: "kept")
+        return
+      end
+
+      if binary?(local) || binary?(base) || binary?(target)
+        conflict_path = @tree.path("#{relative}.conflict")
+        FileUtils.mkdir_p(File.dirname(conflict_path))
+        File.write(conflict_path, "resolve this binary conflict by hand\n")
+        results << Result.new(relative: relative, status: "conflict", conflict: true)
+        return
+      end
+
+      if base.nil? || target.nil? || local.nil?
+        write_conflict(local_path, local, target)
+        results << Result.new(relative: relative, status: "conflict", conflict: true)
+        return
+      end
+
+      merged, conflict = merge_text(local, base, target, relative: relative)
+      write(local_path, merged, local_mode(local_path) || file_mode(@target, relative))
+      if conflict
+        results << Result.new(relative: relative, status: "conflict", conflict: true)
+      else
+        results << Result.new(relative: relative, status: "merged")
+      end
+    end
+
+    def rendered(release, relative)
+      path = release.file(relative)
+      return nil unless path
+
+      content = File.binread(path)
+      text = content.dup.force_encoding(Encoding::UTF_8)
+      return content unless text.valid_encoding?
+
+      render(text, release.mode_for(relative))
+    end
+
+    def render(text, mode)
+      case mode
+      when "app"
+        placeholders(text)
+          .gsub(/\bRafelo\b(?!::(?:Core|DesignSystem|Generators))/, @namespace)
+          .gsub(%r{(app/(?:controllers|policies|props|forms|gateways|models|jobs|public)/)rafelo/(?!core/|design_system/)}, "\\1#{@slug}/")
+          .gsub(%r{\blib/rafelo/(?!(?:core|design_system|page|module|domain|base|move_page|rename_module)/)}, "lib/#{@slug}/")
+          .gsub(%r{(engines/[a-z0-9_]+/)rafelo_([a-z0-9_]+)}, "\\1#{@slug}_\\2")
+          .gsub(%r{\blib/rafelo_([a-z0-9_]+)\.rb}, "lib/#{@slug}_\\1.rb")
+      when "docs"
+        placeholders(restore_kernel_names(text))
+      when "placeholder", "github"
+        placeholders(text)
+      else
+        text
+      end
+    end
+
+    # The documentation examples use the placeholder app, but kernel names in
+    # them stay `Rafelo` in every adopter. This mirrors the template's docs mode
+    # so an unchanged adopted doc compares equal to its base release.
+    def restore_kernel_names(text)
+      text
+        .gsub("#{APP_PLACEHOLDER}::Core", "Rafelo::Core")
+        .gsub("#{APP_PLACEHOLDER}::DesignSystem", "Rafelo::DesignSystem")
+        .gsub("#{APP_PLACEHOLDER.downcase}/core", "rafelo/core")
+        .gsub("#{APP_PLACEHOLDER.downcase}/design_system", "rafelo/design_system")
+    end
+
+    def placeholders(text)
+      text.gsub(APP_PLACEHOLDER, @namespace)
+        .gsub(APP_PLACEHOLDER.upcase, @slug.upcase)
+        .gsub(APP_PLACEHOLDER.downcase, @slug)
+    end
+
+    def file_mode(release, relative)
+      path = release.file(relative)
+      path ? File.stat(path).mode : nil
+    end
+
+    def local_mode(path)
+      File.file?(path) ? File.stat(path).mode : nil
+    end
+
+    def write_conflict(path, local, target)
+      FileUtils.mkdir_p(File.dirname(path))
+      body = +"".b
+      if local.nil?
+        body << "<<<<<<< local (deleted)\n=======\n".b
+        body << target.to_s.b << "\n>>>>>>> target\n".b
+      elsif target.nil?
+        body << "<<<<<<< local\n".b
+        body << local.to_s.b << "\n=======\n>>>>>>> target (deleted)\n".b
+      else
+        body << "<<<<<<< local\n".b
+        body << local.to_s.b << "\n=======\n".b
+        body << target.to_s.b << "\n>>>>>>> target\n".b
+      end
+      File.binwrite(path, body)
+    end
+
+    def merge_text(local, base, target, relative: nil)
+      Dir.mktmpdir("rafelo-merge-") do |directory|
+        local_path = File.join(directory, "local")
+        base_path = File.join(directory, "base")
+        target_path = File.join(directory, "target")
+        File.binwrite(local_path, local)
+        File.binwrite(base_path, base)
+        File.binwrite(target_path, target)
+
+        output, status = Open3.capture2("git", "merge-file", "-p", "--diff3", local_path, base_path, target_path)
+        # git merge-file exits with the number of conflicts (truncated to 127),
+        # not 1. More than 127 means an error, and a signalled process has no
+        # exit status at all.
+        exitstatus = status.exitstatus
+        if exitstatus.nil? || exitstatus > 127
+          raise Error, "git merge-file failed for #{relative || 'a kernel file'}"
+        end
+
+        [ output, exitstatus.positive? ]
+      end
+    end
+
+    def same_content?(left, right)
+      return left.nil? && right.nil? if left.nil? || right.nil?
+
+      left.b == right.b
+    end
+
+    def binary?(content)
+      content&.include?("\x00")
+    end
+
+    def write(path, content, mode)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.binwrite(path, content)
+      File.chmod(mode, path) if mode
+    end
+  end
+
+  module_function
+
+  # A local --source tree can hold editor and OS junk that the GitHub tarball
+  # never had. FNM_DOTMATCH is still needed for the dotfiles a payload ships
+  # (#1059), so reject the known junk rather than hiding every dotfile.
+  JUNK_SEGMENTS = %w[.git .idea .vscode .bundle .byebug_history .irb_history .pry_history .rspec_status].freeze
+  JUNK_PATTERNS = %w[.DS_Store ._* Thumbs.db desktop.ini ehthumbs.db].freeze
+
+  def junk?(relative)
+    segments = relative.split("/")
+    return true if (segments & JUNK_SEGMENTS).any?
+
+    JUNK_PATTERNS.any? { |pattern| File.fnmatch?(pattern, segments.last.to_s, File::FNM_DOTMATCH) }
+  end
+
+  def untouched?(relative)
+    return true if relative.match?(%r{\Aengines/[^/]+/AGENTS\.md\z})
+
+    UNTOUCHED_PREFIXES.any? { |prefix| relative.start_with?(prefix) }
+  end
+
+  def source_path(relative)
+    relative.start_with?(".github/") || relative == ".github" ? File.join("template", relative) : relative
+  end
+
+  def covers?(source, relative)
+    relative == source || relative.start_with?("#{source}/")
+  end
+
+  def namespace(root)
+    source = File.read(File.join(root, "config", "application.rb"))
+    match = source.match(/^module\s+([A-Z]\w*)/)
+    raise Error, "cannot read the application namespace from config/application.rb" unless match
+
+    match[1]
+  end
+
+  # The merge runs forward, from KERNEL_VERSION to the target. A target below
+  # KERNEL_VERSION would delete files the app has and write an older version,
+  # so the app could pass CI on a release that reintroduces a fixed issue
+  # (#1584, GEN-07). The versions compare numerically, not as strings.
+  def downgrade?(version, current)
+    Gem::Version.new(version) < Gem::Version.new(current)
+  end
+
+  def slug(namespace)
+    namespace.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase
+  end
+
+  # The document a release's config/grants.json carries, with a string array
+  # under "grants". Returns [document, nil] or [nil, :missing] / [nil,
+  # :malformed] so the caller can name the skip and the remedy (#2582).
+  def read_grants_document(path)
+    return [ nil, :missing ] unless path && File.file?(path)
+
+    document = JSON.parse(File.read(path))
+    return [ nil, :malformed ] unless document.is_a?(Hash)
+
+    grants = document["grants"]
+    return [ nil, :malformed ] unless grants.is_a?(Array) && grants.all? { |grant| grant.is_a?(String) }
+
+    [ document, nil ]
+  rescue SystemCallError, JSON::ParserError, TypeError
+    [ nil, :malformed ]
+  end
+
+  # Every key the app's module manifests declare. The synthetic grants are the
+  # release file's keys minus its own manifests' keys; a key the app declares
+  # is app-owned even when the base release also carried it as a synthetic. A
+  # custom grant whose key is in the base synthetic set is replaced unless an
+  # app manifest declares it (#2579). Returns [keys, nil] or [nil, problem]
+  # naming the first malformed manifest (#2582).
+  def read_manifest_keys(root)
+    Dir[File.join(root, "engines", "*")].sort.each do |engine|
+      next unless File.directory?(engine)
+      next unless File.file?(File.join(engine, "config", "module.rb"))
+      next if File.file?(File.join(engine, "config", "permissions.yml"))
+
+      return [ nil, { path: "#{engine.delete_prefix("#{root}/")}/config/permissions.yml", reason: :missing } ]
+    end
+
+    keys = []
+    Dir[File.join(root, "engines", "*", "config", "permissions.yml")].sort.each do |path|
+      relative = path.delete_prefix("#{root}/")
+      begin
+        manifest = YAML.safe_load_file(path, aliases: false) || {}
+        return [ nil, { path: relative, reason: :malformed } ] unless manifest.is_a?(Hash)
+
+        manifest.each do |prefix, resources|
+          return [ nil, { path: relative, reason: :malformed } ] unless resources.nil? || resources.is_a?(Hash)
+
+          (resources || {}).each do |resource, actions|
+            Array(actions).each { |action| keys << "#{prefix}:#{resource}:#{action}" }
+          end
+        end
+      rescue SystemCallError, Psych::Exception, TypeError
+        return [ nil, { path: relative, reason: :malformed } ]
+      end
+    end
+    [ keys.uniq, nil ]
+  end
+
+
+  # Both generators are local npm scripts with no deadline of their own. A
+  # hung process would block the update forever, so the pass gives each one a
+  # ceiling and stops its whole process group, npm's children included
+  # (#1585, GEN-07).
+  GENERATOR_TIMEOUT_SECONDS = 300
+  GENERATOR_KILL_GRACE_SECONDS = 5
+
+  # Both generators read the app-owned package.json. A missing file is a named
+  # skip; an unreadable one, a parse error, or valid JSON that is not an
+  # object is the updater's own error with the recovery command, never a Ruby
+  # backtrace from a non-Hash (#1585).
+  def generator_scripts(root, version, script)
+    path = File.join(root, "package.json")
+    return [ nil, "package.json is missing" ] unless File.file?(path)
+
+    document = JSON.parse(File.read(path))
+    unless document.is_a?(Hash)
+      raise Error,
+        "cannot read package.json: expected a JSON object; " \
+        "fix it and run bin/kernel_update #{version} --continue"
+    end
+    unless document["scripts"].is_a?(Hash) && document["scripts"][script].is_a?(String)
+      return [ nil, "package.json has no #{script} script" ]
+    end
+
+    [ script, nil ]
+  rescue JSON::ParserError => error
+    raise Error,
+      "cannot read package.json: #{error.message}; " \
+      "fix it and run bin/kernel_update #{version} --continue"
+  end
+
+  # A generator that times out gets TERM, then KILL after a short grace, and
+  # is reaped in every branch, so a stuck npm process cannot outlive the pass.
+  def capture_generator(root, script)
+    output = +""
+    Open3.popen2e("npm", "run", "--silent", script, chdir: root, pgroup: true) do |stdin, stream, wait|
+      stdin.close
+      begin
+        Timeout.timeout(GENERATOR_TIMEOUT_SECONDS) { output << stream.read }
+      rescue Timeout::Error
+        stop_generator(wait)
+        return [ output, nil ]
+      end
+      [ output, wait.value ]
+    end
+  end
+
+  def stop_generator(wait)
+    signal_group("TERM", wait.pid)
+    begin
+      Timeout.timeout(GENERATOR_KILL_GRACE_SECONDS) { wait.value }
+    rescue Timeout::Error
+      signal_group("KILL", wait.pid)
+      wait.value
+    end
+  end
+
+  def signal_group(name, pid)
+    Process.kill(name, -pid)
+  rescue Errno::ESRCH
+    nil
+  end
+
+  # The generators write files the kernel must not merge: the docs tables are
+  # app-owned, the design-system API comes from the app's source, and the
+  # tsconfigs are derived from the app's engine set. An app with an engine
+  # added (or the examples deleted) would otherwise conflict on files nobody
+  # hand-edited, and a merge of the release copy would leave a stale graph
+  # (#1592, GEN-07, GEN-08).
+  #
+  # Order matters: aliases:generate writes tsconfig.base.json and
+  # graph:generate writes tsconfig.tooling.json before docs:generate runs tsx
+  # with that config.
+  GENERATED_ARTIFACTS = [
+    [ "aliases:generate", "the frontend aliases" ],
+    [ "graph:generate", "the engine tsconfigs" ],
+    [ "docs:generate", "the app-owned generated docs" ],
+    [ "api:generate", "the design-system API" ]
+  ].freeze
+
+  def regenerate_artifacts(root, version)
+    GENERATED_ARTIFACTS.each { |script, label| regenerate(root, version, script, label) }
+  end
+
+  # An app that removed a generator script is skipped with a named reason, so
+  # the later check failure is traceable; a failing or hung one names the
+  # script and the recovery command.
+  def regenerate(root, version, script, label)
+    name, skip = generator_scripts(root, version, script)
+    return puts("kernel_update: skipped #{label}: #{skip}") if skip
+
+    output, status = capture_generator(root, name)
+    return puts("kernel_update: regenerated #{label}") if status&.success?
+
+    detail = status ? "" : "; it did not finish within #{GENERATOR_TIMEOUT_SECONDS} seconds"
+    raise Error, "#{script} failed#{detail}; fix the toolchain and run bin/kernel_update #{version} --continue:\n#{output.strip}"
+  rescue Errno::ENOENT
+    raise Error, "npm is required to regenerate #{label}"
+  end
+
+  def conflict_markers?(root)
+    ignored = %w[.git node_modules tmp public/vite public/vite-dev public/vite-test test-results]
+    Dir.glob(File.join(root, "**", "*"), File::FNM_DOTMATCH).select { |path| File.file?(path) }.any? do |file|
+      relative = file.delete_prefix("#{root}/")
+      next false if ignored.any? do |entry|
+        relative == entry || relative.start_with?("#{entry}/") || relative.split(File::SEPARATOR).include?(entry)
+      end
+      next false if untouched?(relative)
+      next true if relative.end_with?(".conflict")
+
+      lines = File.readlines(file, chomp: true)
+      lines.any? { |line| line.match?(CONFLICT_START) || line.match?(CONFLICT_END) }
+    rescue ArgumentError
+      false
+    end
+  end
+
+  # The passed record is the only proof `--continue` accepts that a merge ran:
+  # an update interrupted before its first write leaves no record, and its
+  # remaining `merging` phase means the pass never finished (#1581).
+  def journal_path(root)
+    File.join(root, JOURNAL)
+  end
+
+  def read_journal(root)
+    path = journal_path(root)
+    return nil unless File.file?(path)
+
+    record = JSON.parse(File.read(path))
+    unless record.is_a?(Hash) && record["format"] == JOURNAL_FORMAT
+      raise Error, "the update record #{JOURNAL} was written by another updater; restore the tree and run the update again"
+    end
+    unless JOURNAL_PHASES.include?(record["phase"])
+      raise Error,
+        "the update record #{JOURNAL} has an unknown phase #{record['phase'].inspect}; " \
+        "restore the tree and run the update again"
+    end
+    versions = [ record["version"], record["base"] ]
+    unless versions.all? { |value| value.is_a?(String) && value.match?(/\A\d+\.\d+\.\d+\z/) }
+      raise Error,
+        "the update record #{JOURNAL} has no target and base version; restore the tree and run the update again"
+    end
+
+    record
+  rescue JSON::ParserError
+    raise Error, "the update record #{JOURNAL} is unreadable; restore the tree and run the update again"
+  end
+
+  def write_journal(root, record)
+    path = AppTree.new(root).path(JOURNAL)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, JSON.pretty_generate(record) + "\n")
+  end
+
+  def remove_journal(root)
+    FileUtils.rm_f(AppTree.new(root).path(JOURNAL))
+  end
+
+  def journal_record(version, base, options)
+    {
+      "format" => JOURNAL_FORMAT,
+      "version" => version,
+      "base" => base,
+      "includes" => options[:includes],
+      "app_owned" => options[:app_owned],
+      "migrate_generated" => options[:migrate_generated],
+      "source" => options[:source],
+      "base_source" => options[:base_source],
+      "phase" => "merging"
+    }
+  end
+
+  # Any record means the tree is mid-update: a new pass must not start over it,
+  # and the record names the one command that can finish it.
+  def refuse_unfinished!(root)
+    journal = read_journal(root)
+    raise Error, unfinished_message(journal, root: root) if journal
+  end
+
+  # The record is the only proof a pass ran, so every recovery command is
+  # built from it: the target, the base, the include folders, the merge flags,
+  # the local sources and the app root the pass ran in. A command that
+  # dropped one of them would leave those paths at the base while
+  # KERNEL_VERSION reached the target, or run in another tree (#2254, #2275).
+  def merge_command(version, base, options, root: nil)
+    parts = [ "bin/kernel_update #{version}" ]
+    parts << "--root #{Shellwords.escape(root)}" if root
+    parts << "--base-version #{base}" if base
+    parts << "--app-owned" if options[:app_owned]
+    parts << "--migrate-generated" if options[:migrate_generated]
+    Array(options[:includes]).each { |folder| parts << "--include #{folder}" }
+    parts << "--source #{Shellwords.escape(options[:source].to_s)}" if options[:source]
+    parts << "--base-source #{Shellwords.escape(options[:base_source].to_s)}" if options[:base_source]
+    parts.join(" ")
+  end
+
+  def recorded_options(record, overrides = {})
+    {
+      app_owned: record["app_owned"] || overrides[:app_owned],
+      migrate_generated: record["migrate_generated"] || overrides[:migrate_generated],
+      includes: (Array(record["includes"]) + Array(overrides[:includes])).uniq,
+      source: overrides[:source] || record["source"],
+      base_source: overrides[:base_source] || record["base_source"]
+    }
+  end
+
+  def recovery_command(record, overrides = {}, root: nil)
+    merge_command(record["version"], record["base"], recorded_options(record, overrides), root: root)
+  end
+
+  # The merging message warns before the blanket restore: the updater does not
+  # require a clean tree, so `git checkout -- .` also discards unrelated work
+  # (#2254, F6).
+  def unfinished_message(journal, overrides = {}, root: nil)
+    command = recovery_command(journal, overrides, root: root)
+
+    case journal["phase"]
+    when "merging"
+      "the update to #{journal['version']} stopped before its merge finished. " \
+        "Restore the files it wrote (stash or commit your other work first if the tree was not clean; " \
+        "git checkout -- . discards every tracked edit), remove #{JOURNAL}, then run #{command}"
+    when "merged"
+      "the update to #{journal['version']} merged but did not finish; run " \
+        "bin/kernel_update #{journal['version']} --continue"
+    else
+      conflicts = Array(journal["conflicts"])
+      detail = conflicts.any? ? " (#{conflicts.join(', ')})" : ""
+      "the update to #{journal['version']} stopped with conflicts#{detail}; resolve them, then run " \
+        "bin/kernel_update #{journal['version']} --continue"
+    end
+  end
+
+  # A --continue that also asks for a refresh cannot add it to the merge that
+  # already ran; name the finish step and the merge pass after it instead of
+  # a command the still-present record refuses (#2254, F1). The record owns
+  # the target, the sources and the conflicts, so the hint reads them there
+  # (#2277).
+  def continue_flags_message(version, journal, options, root: nil)
+    return unfinished_message(journal, options, root: root) if journal && journal["phase"] == "merging"
+
+    if journal
+      target = journal["version"]
+      command = merge_command(target, journal["base"], recorded_options(journal, options), root: root)
+      detail = if journal["phase"] == "conflicted"
+        conflicts = Array(journal["conflicts"])
+        " after resolving #{conflicts.any? ? conflicts.join(', ') : 'its conflicts'}"
+      else
+        ""
+      end
+      "the recorded update to #{target} is unfinished; run bin/kernel_update #{target} --continue#{detail}, " \
+        "then #{command} for the requested refresh"
+    else
+      command = merge_command(version, "<the version you came from>", options, root: root)
+      "--continue only finishes a merge this tree can prove; run #{command} for the merge pass"
+    end
+  end
+
+  class CLI
+    def initialize(argv)
+      @options = {
+        root: Dir.pwd, includes: [], base_source: nil, source: nil, continue: false,
+        app_owned: false, base_version: nil, migrate_generated: false
+      }
+      @version = parse(argv)
+    end
+
+    def run
+      root = File.expand_path(@options[:root])
+      raise Error, "root does not exist: #{root}" unless Dir.exist?(root)
+      raise Error, "root is not a Rafelo app" unless File.file?(File.join(root, "config", "application.rb"))
+
+      if @options[:continue]
+        continue_update(root)
+        return 0
+      end
+
+      refuse_reused_base
+      KernelUpdate.refuse_unfinished!(root)
+
+      installed = current_version(root)
+      if KernelUpdate.downgrade?(@version, installed)
+        raise Error,
+          "cannot downgrade from KERNEL_VERSION #{installed} to #{@version}; " \
+          "bin/kernel_update merges forward only"
+      end
+
+      current = @options[:base_version] || installed
+      if current == @version && @options[:base_version].nil?
+        # A merge flag needs a base release, and KERNEL_VERSION no longer
+        # records it once the first pass wrote the target. Refuse instead of
+        # exiting 0 after ignoring the request (#1578).
+        if @options[:app_owned] || @options[:includes].any? || @options[:migrate_generated]
+          raise Error,
+            "KERNEL_VERSION is already #{current}; pass --base-version <the version you came from> " \
+            "(and --base-source when the release is not available) to refresh app-owned, included, or migrated files"
+        end
+
+        # A version-equal run installs nothing and reads no release, so a
+        # marker or a source override is refused or named before it
+        # regenerates (#1596, #1612).
+        if KernelUpdate.conflict_markers?(root)
+          raise Error, "conflict markers or .conflict files remain; resolve them before refreshing"
+        end
+        if @options[:source] || @options[:base_source]
+          warn "kernel_update: --source/--base-source are not used on a version-equal run; " \
+            "pass --base-version <the version you came from> to merge the release's files"
+        end
+
+        # A version-equal run has no merge to do, but it may follow an updater
+        # that finished the merge without regenerating the tables (an N-1
+        # updater, #1067); the regeneration is idempotent, so run it.
+        KernelUpdate.regenerate_artifacts(root, @version)
+        return report_current(current)
+      end
+
+      record = KernelUpdate.journal_record(@version, current, @options)
+
+      workspace = Dir.mktmpdir("rafelo-kernel-update-")
+      base = Release.new(version: current, source: @options[:base_source], workspace: workspace)
+      target = Release.new(version: @version, source: @options[:source], workspace: workspace)
+      @options[:includes].each do |folder|
+        next if target.files_under("engines/#{folder}").any? || base.files_under("engines/#{folder}").any?
+
+        raise Error, "design_system folder is missing from both releases: #{folder}"
+      end
+
+      KernelUpdate.write_journal(root, record)
+      update = Update.new(
+        root: root,
+        base: base,
+        target: target,
+        includes: @options[:includes],
+        namespace: KernelUpdate.namespace(root),
+        slug: KernelUpdate.slug(KernelUpdate.namespace(root)),
+        app_owned: @options[:app_owned],
+        migrate_generated: @options[:migrate_generated]
+      ).run
+
+      update.results.each do |result|
+        suffix = result.conflict ? " (conflict)" : ""
+        puts "kernel_update: #{result.status} #{result.relative}#{suffix}"
+      end
+
+      if update.conflicts?
+        conflicts = update.results.select(&:conflict).map(&:relative).sort
+        KernelUpdate.write_journal(root, record.merge("phase" => "conflicted", "conflicts" => conflicts))
+        warn "kernel_update: conflicts remain; resolve them, then run bin/kernel_update #{@version} --continue"
+        return 1
+      end
+
+      # The merge ran; a failure in the steps below leaves the record so
+      # --continue finishes this pass instead of a fresh one starting over it.
+      KernelUpdate.write_journal(root, record.merge("phase" => "merged"))
+      KernelUpdate.regenerate_artifacts(root, @version)
+      write_version(root, @version)
+      KernelUpdate.remove_journal(root)
+      puts "kernel_update: updated KERNEL_VERSION to #{@version}"
+      0
+    ensure
+      FileUtils.remove_entry(workspace) if defined?(workspace) && workspace && Dir.exist?(workspace)
+    end
+
+    private
+
+    def parse(argv)
+      parser = OptionParser.new do |options|
+        options.banner = "Usage: bin/kernel_update VERSION [--root DIR] [--base-source DIR] [--base-version VERSION] [--source DIR] [--include design_system/FOLDER] [--app-owned] [--migrate-generated] [--continue]"
+        options.on("--root DIR") { |value| @options[:root] = value }
+        options.on("--base-source DIR") { |value| @options[:base_source] = value }
+        options.on("--base-version VERSION") { |value| @options[:base_version] = value.delete_prefix("v") }
+        options.on("--source DIR") { |value| @options[:source] = value }
+        options.on("--include FOLDER") { |value| @options[:includes] << value }
+        options.on("--app-owned") { @options[:app_owned] = true }
+        options.on("--migrate-generated") { @options[:migrate_generated] = true }
+        options.on("--continue") { @options[:continue] = true }
+        options.on("-h", "--help") { puts options; exit 0 }
+      end
+
+      arguments = parser.parse(argv)
+      version = arguments.shift
+      raise Error, "VERSION is required\n#{parser}" if version.nil?
+      raise Error, "unexpected arguments: #{arguments.join(' ')}" unless arguments.empty?
+
+      version = version.delete_prefix("v")
+      unless version.match?(/\A(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\z/)
+        raise Error, "VERSION must be MAJOR.MINOR.PATCH: #{version.inspect}"
+      end
+
+      @options[:includes].each do |folder|
+        unless folder.match?(%r{\Adesign_system/[a-z0-9_]+(?:/[a-z0-9_]+)*\z})
+          raise Error, "--include must be design_system/<folder>: #{folder.inspect}"
+        end
+      end
+      if @options[:base_version] && !@options[:base_version].match?(/\A(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\z/)
+        raise Error, "--base-version must be MAJOR.MINOR.PATCH: #{@options[:base_version].inspect}"
+      end
+
+      version
+    rescue OptionParser::ParseError => error
+      raise Error, error.message
+    end
+
+    def refuse_reused_base
+      base = @options[:base_version]
+      return unless base && base == @version
+
+      raise Error,
+        "--base-version #{base} equals the target; pass the version the app came from"
+    end
+
+    def current_version(root)
+      path = File.join(root, "KERNEL_VERSION")
+      raise Error, "KERNEL_VERSION is missing" unless File.file?(path)
+
+      version = File.read(path).strip
+      raise Error, "KERNEL_VERSION is not MAJOR.MINOR.PATCH: #{version.inspect}" unless version.match?(/\A\d+\.\d+\.\d+\z/)
+
+      version
+    end
+
+    def continue_update(root)
+      journal = KernelUpdate.read_journal(root)
+
+      if @options[:app_owned] || @options[:includes].any? || @options[:migrate_generated]
+        raise Error, KernelUpdate.continue_flags_message(@version, journal, @options, root: root)
+      end
+
+      current = current_version(root)
+
+      if journal.nil?
+        if current == @version
+          # The update already wrote the target version; --continue still
+          # regenerates the tables, as the merge path does (#1067).
+          if KernelUpdate.conflict_markers?(root)
+            raise Error, "conflict markers or .conflict files remain; resolve them before --continue"
+          end
+
+          if @options[:source] || @options[:base_source]
+            warn "kernel_update: --source/--base-source are not used on a version-equal run; " \
+              "pass --base-version <the version you came from> to merge the release's files"
+          end
+
+          KernelUpdate.regenerate_artifacts(root, @version)
+          puts "kernel_update: KERNEL_VERSION is already #{@version}"
+          return
+        end
+
+        raise Error,
+          "no update in progress for #{@version}; run bin/kernel_update #{@version} " \
+          "--base-version <the version you came from> " \
+          "(an interrupted update, or a pass by an older updater, cannot be marked complete)"
+      end
+
+      if journal["version"] != @version
+        raise Error,
+          "the update in progress targets #{journal["version"]}, not #{@version}; " \
+          "run bin/kernel_update #{journal["version"]} --continue"
+      end
+
+      if journal["phase"] == "merging"
+        raise Error, KernelUpdate.unfinished_message(journal, root: root)
+      end
+
+      # A refresh pass starts with KERNEL_VERSION already at the target, so
+      # either the recorded base or the target is what the app shows here.
+      unless [ journal["base"], journal["version"] ].include?(current)
+        raise Error,
+          "KERNEL_VERSION is #{current}, but the update in progress started from #{journal["base"]}; " \
+          "restore KERNEL_VERSION or re-run the update"
+      end
+
+      if KernelUpdate.conflict_markers?(root)
+        raise Error, "conflict markers or .conflict files remain; resolve them before --continue"
+      end
+
+      KernelUpdate.regenerate_artifacts(root, @version)
+      write_version(root, @version)
+      KernelUpdate.remove_journal(root)
+      conflicts = Array(journal["conflicts"])
+      detail = if journal["phase"] == "conflicted" && conflicts.any?
+        " after resolving #{conflicts.length} conflict file(s): #{conflicts.join(', ')}"
+      else
+        ""
+      end
+      puts "kernel_update: finished the update to #{@version}#{detail}"
+    end
+
+    def report_current(current)
+      puts "kernel_update: KERNEL_VERSION is already #{current}"
+      0
+    end
+
+    def write_version(root, version)
+      File.write(KernelUpdate::AppTree.new(root).path("KERNEL_VERSION"), "#{version}\n")
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  begin
+    exit KernelUpdate::CLI.new(ARGV).run
+  rescue KernelUpdate::Error => error
+    warn "kernel_update: #{error.message}"
+    exit 2
+  end
+end
