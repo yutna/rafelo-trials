@@ -1,11 +1,20 @@
 import { useBillingTranslation } from "@billing/i18n";
+import { Button } from "@design_system/button";
 import { EmptyState } from "@design_system/empty_state";
 import { formatDate, formatMoney } from "@design_system/formatters";
 import { useLocale } from "@design_system/i18n_provider";
 
 import type { InvoiceRow } from "./list.types";
 
-export function InvoicesList({ items, emptyLabel }: { items: InvoiceRow[]; emptyLabel: string }) {
+export function InvoicesList({
+  items,
+  emptyLabel,
+  onDeleteRequest,
+}: {
+  items: InvoiceRow[];
+  emptyLabel: string;
+  onDeleteRequest?: (id: string) => void;
+}) {
   const { locale, timeZone } = useLocale();
   const t = useBillingTranslation();
 
@@ -36,6 +45,15 @@ export function InvoicesList({ items, emptyLabel }: { items: InvoiceRow[]; empty
           <th scope="col" className="py-2 font-medium">
             {t("invoices.issued_on")}
           </th>
+          {onDeleteRequest ? (
+            <th
+              scope="col"
+              data-testid="billing.invoices.index.header.actions"
+              className="py-2 font-medium"
+            >
+              {t("invoices.actions")}
+            </th>
+          ) : null}
         </tr>
       </thead>
       <tbody>
@@ -78,6 +96,17 @@ export function InvoicesList({ items, emptyLabel }: { items: InvoiceRow[]; empty
             <td data-testid={`billing.invoices.index.row.${invoice.id}.issued-on`}>
               {formatDate(invoice.issuedOn, locale, timeZone)}
             </td>
+            {onDeleteRequest ? (
+              <td data-testid={`billing.invoices.index.row.${invoice.id}.actions`} className="py-2">
+                <Button
+                  testId={`billing.invoices.index.row.${invoice.id}.delete`}
+                  variant="danger"
+                  onPress={() => onDeleteRequest(invoice.id)}
+                >
+                  {t("invoices.delete")} <span className="sr-only">{invoice.number}</span>
+                </Button>
+              </td>
+            ) : null}
           </tr>
         ))}
       </tbody>

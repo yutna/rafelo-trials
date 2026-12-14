@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
+import en from "@billing/locales/en.json";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import i18next from "i18next";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { InvoicesList } from "./list";
 
@@ -12,9 +15,19 @@ const invoice = {
   status: "issued",
   total: { minor: 125_000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-01",
+  deleteHref: "/en/billing/invoices/inv-1",
 };
 
 describe("InvoicesList", () => {
+  beforeAll(async () => {
+    await i18next.init({
+      lng: "en",
+      fallbackLng: "en",
+      interpolation: { escapeValue: false },
+      resources: { en: { billing: en } },
+    });
+  });
+
   it("renders the invoice number, customer, status, total and issue date", () => {
     render(<InvoicesList items={[invoice]} emptyLabel="No invoices yet." />);
 
@@ -68,5 +81,31 @@ describe("InvoicesList", () => {
     expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent(
       "No invoices yet.",
     );
+  });
+
+  it("hides the delete control when the viewer cannot delete invoices", () => {
+    render(<InvoicesList items={[invoice]} emptyLabel="No invoices yet." />);
+
+    expect(screen.queryByTestId("billing.invoices.index.row.inv-1.delete")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("billing.invoices.index.header.actions")).not.toBeInTheDocument();
+  });
+
+  it("asks the container to delete the row from its own control", async () => {
+    const onDeleteRequest = vi.fn();
+    render(
+      <InvoicesList
+        items={[invoice]}
+        emptyLabel="No invoices yet."
+        onDeleteRequest={onDeleteRequest}
+      />,
+    );
+
+    expect(screen.getByTestId("billing.invoices.index.header.actions")).toBeVisible();
+    const control = screen.getByTestId("billing.invoices.index.row.inv-1.delete");
+    expect(control).toHaveAccessibleName("Delete INV-2026-0001");
+
+    await userEvent.click(control);
+
+    expect(onDeleteRequest).toHaveBeenCalledWith("inv-1");
   });
 });

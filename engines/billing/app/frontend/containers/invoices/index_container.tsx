@@ -3,6 +3,8 @@ import type { Href } from "@design_system/safe_url";
 
 import { InvoicesList } from "@billing/components/invoices/list";
 import { useBillingTranslation } from "@billing/i18n";
+import { useUiState } from "@core/lib/use_ui_state";
+import { ConfirmDialog } from "@design_system/confirm_dialog";
 import { Link } from "@design_system/link";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
@@ -22,16 +24,32 @@ type PaginationData =
       prev: string | null;
     };
 
+type Capability = { allowed: boolean; reason: string | null };
+
 type Props = {
   items: InvoiceRow[];
   indexHref: Href;
   newHref: Href;
   pagination: PaginationData | null;
-  can: Record<string, { allowed: boolean; reason: string | null }>;
+  can: Record<string, Capability>;
+  meta: { formToken: string };
+  errors: Record<string, string>;
 };
 
-export function InvoicesIndexContainer({ items, indexHref, newHref, pagination, can }: Props) {
+export function InvoicesIndexContainer({
+  items,
+  indexHref,
+  newHref,
+  pagination,
+  can,
+  meta,
+  errors,
+}: Props) {
   const t = useBillingTranslation();
+  const [ui, setUi] = useUiState({ confirmingId: "" });
+  const confirming = items.find((invoice) => invoice.id === ui.confirmingId) ?? null;
+  const canDelete = can["invoice.delete"]?.allowed === true;
+
   return (
     <section className="mx-auto max-w-5xl px-6 py-16">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -44,7 +62,20 @@ export function InvoicesIndexContainer({ items, indexHref, newHref, pagination, 
           </Link>
         ) : null}
       </div>
-      <InvoicesList items={items} emptyLabel={t("invoices.empty")} />
+      {errors.base ? (
+        <p
+          role="alert"
+          data-testid="billing.invoices.index.base-error"
+          className="mt-4 text-danger"
+        >
+          {errors.base}
+        </p>
+      ) : null}
+      <InvoicesList
+        items={items}
+        emptyLabel={t("invoices.empty")}
+        onDeleteRequest={canDelete ? (id) => setUi({ confirmingId: id }) : undefined}
+      />
       {pagination?.kind === "offset" && pagination.pageCount > 1 ? (
         <Pagination
           testId="billing.invoices.index.pagination"
@@ -55,6 +86,23 @@ export function InvoicesIndexContainer({ items, indexHref, newHref, pagination, 
           previousLabel={t("invoices.previous")}
           nextLabel={t("invoices.next")}
           onPageChange={(page) => router.get(indexHref, { page })}
+        />
+      ) : null}
+      {confirming ? (
+        <ConfirmDialog
+          testId={`billing.invoices.index.delete.${confirming.id}.dialog`}
+          title={t("invoices.delete_title", { number: confirming.number })}
+          message={t("invoices.delete_message", { number: confirming.number })}
+          confirmLabel={t("invoices.delete_confirm")}
+          cancelLabel={t("invoices.delete_cancel")}
+          open
+          destructive
+          onConfirm={() => {
+            const href = confirming.deleteHref;
+            setUi({ confirmingId: "" });
+            router.delete(href, { data: { token: meta.formToken }, preserveScroll: true });
+          }}
+          onCancel={() => setUi({ confirmingId: "" })}
         />
       ) : null}
     </section>
