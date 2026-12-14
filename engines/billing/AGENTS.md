@@ -1,10 +1,10 @@
 # RafeloTrials::Billing
 
-The billing product module. It will own invoices; today it has no pages, no
-routes of its own, no gateways and no upstream calls. Read the root AGENTS.md
-first. Pages render one screen, containers own hooks and state, components
-stay presentational (FE-01), domain/ and forms/ are framework-free (OOP-04),
-and all user-facing copy lives in config/locales (CT-08).
+The billing product module. It owns invoices and today serves one read-only
+page, the invoices index, at `/billing`. Read the root AGENTS.md first. Pages
+render one screen, containers own hooks and state, components stay
+presentational (FE-01), domain/ and forms/ are framework-free (OOP-04), and
+all user-facing copy lives in config/locales (CT-08).
 
 - It depends on `core` and `design_system` only, declared in
   `engines/billing/package.yml`, and uses each through its public surface
@@ -12,11 +12,12 @@ and all user-facing copy lives in config/locales (CT-08).
 - `engines/billing/config/module.rb` is its registry entry: the `/billing`
   path, the `billing` permission prefix, and the nav label and `receipt` icon.
   Core shows the nav item once the engine has a `root` route and the viewer
-  can read the prefix; the module generator adds `root` with the first index
-  page (ARCH-06, GEN-02).
-- `engines/billing/config/permissions.yml` stays empty until its first page
-  declares a resource. That page adds the grant and the generated permission
-  constant (BE-03).
+  can read the prefix (ARCH-06, GEN-02). The invoices index supplies that
+  `root` route.
+- `engines/billing/config/permissions.yml` declares `billing:invoice:read`;
+  `InvoicePolicy#index?` gates the page on its generated constant (BE-03).
+  InvoicesGateway is the only upstream caller and maps each row into the
+  private `Invoice` value object (BE-06).
 - Its Ruby public surface is `engines/billing/app/public/` and its TypeScript
   public surface is `engines/billing/app/frontend/public/`; another engine
   reaches billing only through those paths (ARCH-09).
