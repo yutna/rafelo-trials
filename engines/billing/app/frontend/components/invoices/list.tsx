@@ -11,6 +11,8 @@ const STATUS_TONES: Record<InvoiceListRow["status"], "neutral" | "success" | "wa
   issued: "warning",
   paid: "success",
   void: "neutral",
+  open: "warning",
+  cancelled: "neutral",
 };
 
 export function InvoicesList({
