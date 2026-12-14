@@ -61,6 +61,9 @@
     "details": "Details",
     "details_body": "The details panel.",
     "history": "History",
-    "history_body": "The history panel."
+    "history_body": "The history panel.",
+    "badge_neutral": "Neutral",
+    "badge_success": "Success",
+    "badge_warning": "Warning"
   }
 }

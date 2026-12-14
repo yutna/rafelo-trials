@@ -61,6 +61,9 @@
     "details": "รายละเอียด",
     "details_body": "เนื้อหาแผงรายละเอียด",
     "history": "ประวัติ",
-    "history_body": "เนื้อหาแผงประวัติ"
+    "history_body": "เนื้อหาแผงประวัติ",
+    "badge_neutral": "ปกติ",
+    "badge_success": "สำเร็จ",
+    "badge_warning": "คำเตือน"
   }
 }
