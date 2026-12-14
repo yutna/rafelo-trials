@@ -35,6 +35,7 @@ RSpec.describe "Billing invoices", type: :request do
       "id" => "invoice-1",
       "number" => "INV-1000",
       "customerName" => "Ada",
+      "customerEmail" => "ada@example.test",
       "status" => "draft",
       "total" => { "minor" => 125_000, "currency" => "THB", "exponent" => 2 },
       "issuedOn" => "2026-01-01"
