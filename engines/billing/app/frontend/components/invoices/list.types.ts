@@ -1,3 +1,5 @@
+import type { Href } from "@design_system/safe_url";
+
 export type InvoiceRow = {
   id: string;
   number: string;
@@ -6,4 +8,5 @@ export type InvoiceRow = {
   status: string;
   total: { minor: number; currency: string; exponent: number };
   issuedOn: string;
+  deleteHref: Href;
 };

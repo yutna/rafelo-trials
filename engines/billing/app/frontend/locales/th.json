@@ -22,6 +22,14 @@
     },
     "pagination": "การแบ่งหน้า",
     "previous": "ก่อนหน้า",
-    "next": "ถัดไป"
+    "next": "ถัดไป",
+    "actions": "การจัดการ",
+    "delete": "ลบ",
+    "delete_title": "ลบใบแจ้งหนี้ {{number}}?",
+    "delete_message": "ใบแจ้งหนี้ {{number}} จะถูกลบและกู้คืนไม่ได้",
+    "delete_confirm": "ลบใบแจ้งหนี้",
+    "delete_cancel": "ยกเลิก",
+    "deleted": "ลบใบแจ้งหนี้แล้ว",
+    "delete_failed": "ลบใบแจ้งหนี้ไม่สำเร็จ กรุณาลองใหม่"
   }
 }

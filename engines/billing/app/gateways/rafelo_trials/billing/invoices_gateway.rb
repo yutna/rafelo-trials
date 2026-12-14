@@ -23,6 +23,11 @@ module RafeloTrials
         invoice(parse(response.body).fetch("data"))
       end
 
+      # Upstream contract: DELETE /invoices/:id answers 204 with an empty body.
+      def destroy(id:, idempotency_key:)
+        client.delete("invoices/#{ERB::Util.url_encode(id)}", idempotency_key: idempotency_key)
+      end
+
       private
 
       def invoice(row)

@@ -8,7 +8,7 @@ vi.mock("@inertiajs/react", () => ({
       {children}
     </a>
   ),
-  router: { get: vi.fn() },
+  router: { delete: vi.fn(), get: vi.fn() },
 }));
 
 import { InvoicesIndexContainer } from "./index_container";
@@ -21,6 +21,8 @@ function container(allowed: boolean) {
       newHref="/en/billing/invoices/new"
       pagination={null}
       can={{ "invoice.create": { allowed, reason: allowed ? null : "forbidden" } }}
+      meta={{ formToken: "token" }}
+      errors={{}}
     />
   );
 }
