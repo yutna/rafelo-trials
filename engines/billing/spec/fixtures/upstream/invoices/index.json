@@ -1,0 +1,1211 @@
+{
+  "data": [
+    {
+      "id": "inv_1",
+      "number": "INV-1000",
+      "customer": {
+        "id": "1",
+        "name": "Ada Lovelace"
+      },
+      "status": "draft",
+      "total_minor": 125000,
+      "currency": "THB",
+      "issued_on": "2026-01-01"
+    },
+    {
+      "id": "inv_2",
+      "number": "INV-1001",
+      "customer": {
+        "id": "2",
+        "name": "Grace Hopper"
+      },
+      "status": "issued",
+      "total_minor": 125137,
+      "currency": "THB",
+      "issued_on": "2026-01-03"
+    },
+    {
+      "id": "inv_3",
+      "number": "INV-1002",
+      "customer": {
+        "id": "3",
+        "name": "Linus Torvalds"
+      },
+      "status": "paid",
+      "total_minor": 125274,
+      "currency": "THB",
+      "issued_on": "2026-01-05"
+    },
+    {
+      "id": "inv_4",
+      "number": "INV-1003",
+      "customer": {
+        "id": "4",
+        "name": "Margaret Hamilton"
+      },
+      "status": "void",
+      "total_minor": 125411,
+      "currency": "THB",
+      "issued_on": "2026-01-07"
+    },
+    {
+      "id": "inv_5",
+      "number": "INV-1004",
+      "customer": {
+        "id": "5",
+        "name": "Ken Thompson"
+      },
+      "status": "draft",
+      "total_minor": 125548,
+      "currency": "THB",
+      "issued_on": "2026-01-09"
+    },
+    {
+      "id": "inv_6",
+      "number": "INV-1005",
+      "customer": {
+        "id": "6",
+        "name": "Barbara Liskov"
+      },
+      "status": "issued",
+      "total_minor": 125685,
+      "currency": "THB",
+      "issued_on": "2026-01-11"
+    },
+    {
+      "id": "inv_7",
+      "number": "INV-1006",
+      "customer": {
+        "id": "7",
+        "name": "Alan Turing"
+      },
+      "status": "paid",
+      "total_minor": 125822,
+      "currency": "THB",
+      "issued_on": "2026-01-13"
+    },
+    {
+      "id": "inv_8",
+      "number": "INV-1007",
+      "customer": {
+        "id": "8",
+        "name": "Edsger Dijkstra"
+      },
+      "status": "void",
+      "total_minor": 125959,
+      "currency": "THB",
+      "issued_on": "2026-01-15"
+    },
+    {
+      "id": "inv_9",
+      "number": "INV-1008",
+      "customer": {
+        "id": "9",
+        "name": "Donald Knuth"
+      },
+      "status": "draft",
+      "total_minor": 126096,
+      "currency": "THB",
+      "issued_on": "2026-01-17"
+    },
+    {
+      "id": "inv_10",
+      "number": "INV-1009",
+      "customer": {
+        "id": "10",
+        "name": "Leslie Lamport"
+      },
+      "status": "issued",
+      "total_minor": 126233,
+      "currency": "THB",
+      "issued_on": "2026-01-19"
+    },
+    {
+      "id": "inv_11",
+      "number": "INV-1010",
+      "customer": {
+        "id": "1",
+        "name": "Ada Lovelace"
+      },
+      "status": "paid",
+      "total_minor": 126370,
+      "currency": "THB",
+      "issued_on": "2026-01-21"
+    },
+    {
+      "id": "inv_12",
+      "number": "INV-1011",
+      "customer": {
+        "id": "2",
+        "name": "Grace Hopper"
+      },
+      "status": "void",
+      "total_minor": 126507,
+      "currency": "THB",
+      "issued_on": "2026-01-23"
+    },
+    {
+      "id": "inv_13",
+      "number": "INV-1012",
+      "customer": {
+        "id": "3",
+        "name": "Linus Torvalds"
+      },
+      "status": "draft",
+      "total_minor": 126644,
+      "currency": "THB",
+      "issued_on": "2026-01-25"
+    },
+    {
+      "id": "inv_14",
+      "number": "INV-1013",
+      "customer": {
+        "id": "4",
+        "name": "Margaret Hamilton"
+      },
+      "status": "issued",
+      "total_minor": 126781,
+      "currency": "THB",
+      "issued_on": "2026-01-27"
+    },
+    {
+      "id": "inv_15",
+      "number": "INV-1014",
+      "customer": {
+        "id": "5",
+        "name": "Ken Thompson"
+      },
+      "status": "paid",
+      "total_minor": 126918,
+      "currency": "THB",
+      "issued_on": "2026-01-29"
+    },
+    {
+      "id": "inv_16",
+      "number": "INV-1015",
+      "customer": {
+        "id": "6",
+        "name": "Barbara Liskov"
+      },
+      "status": "void",
+      "total_minor": 127055,
+      "currency": "THB",
+      "issued_on": "2026-01-31"
+    },
+    {
+      "id": "inv_17",
+      "number": "INV-1016",
+      "customer": {
+        "id": "7",
+        "name": "Alan Turing"
+      },
+      "status": "draft",
+      "total_minor": 127192,
+      "currency": "THB",
+      "issued_on": "2026-02-02"
+    },
+    {
+      "id": "inv_18",
+      "number": "INV-1017",
+      "customer": {
+        "id": "8",
+        "name": "Edsger Dijkstra"
+      },
+      "status": "issued",
+      "total_minor": 127329,
+      "currency": "THB",
+      "issued_on": "2026-02-04"
+    },
+    {
+      "id": "inv_19",
+      "number": "INV-1018",
+      "customer": {
+        "id": "9",
+        "name": "Donald Knuth"
+      },
+      "status": "paid",
+      "total_minor": 127466,
+      "currency": "THB",
+      "issued_on": "2026-02-06"
+    },
+    {
+      "id": "inv_20",
+      "number": "INV-1019",
+      "customer": {
+        "id": "10",
+        "name": "Leslie Lamport"
+      },
+      "status": "void",
+      "total_minor": 127603,
+      "currency": "THB",
+      "issued_on": "2026-02-08"
+    },
+    {
+      "id": "inv_21",
+      "number": "INV-1020",
+      "customer": {
+        "id": "1",
+        "name": "Ada Lovelace"
+      },
+      "status": "draft",
+      "total_minor": 127740,
+      "currency": "THB",
+      "issued_on": "2026-02-10"
+    },
+    {
+      "id": "inv_22",
+      "number": "INV-1021",
+      "customer": {
+        "id": "2",
+        "name": "Grace Hopper"
+      },
+      "status": "issued",
+      "total_minor": 127877,
+      "currency": "THB",
+      "issued_on": "2026-02-12"
+    },
+    {
+      "id": "inv_23",
+      "number": "INV-1022",
+      "customer": {
+        "id": "3",
+        "name": "Linus Torvalds"
+      },
+      "status": "paid",
+      "total_minor": 128014,
+      "currency": "THB",
+      "issued_on": "2026-02-14"
+    },
+    {
+      "id": "inv_24",
+      "number": "INV-1023",
+      "customer": {
+        "id": "4",
+        "name": "Margaret Hamilton"
+      },
+      "status": "void",
+      "total_minor": 128151,
+      "currency": "THB",
+      "issued_on": "2026-02-16"
+    },
+    {
+      "id": "inv_25",
+      "number": "INV-1024",
+      "customer": {
+        "id": "5",
+        "name": "Ken Thompson"
+      },
+      "status": "draft",
+      "total_minor": 128288,
+      "currency": "THB",
+      "issued_on": "2026-02-18"
+    },
+    {
+      "id": "inv_26",
+      "number": "INV-1025",
+      "customer": {
+        "id": "6",
+        "name": "Barbara Liskov"
+      },
+      "status": "issued",
+      "total_minor": 128425,
+      "currency": "THB",
+      "issued_on": "2026-02-20"
+    },
+    {
+      "id": "inv_27",
+      "number": "INV-1026",
+      "customer": {
+        "id": "7",
+        "name": "Alan Turing"
+      },
+      "status": "paid",
+      "total_minor": 128562,
+      "currency": "THB",
+      "issued_on": "2026-02-22"
+    },
+    {
+      "id": "inv_28",
+      "number": "INV-1027",
+      "customer": {
+        "id": "8",
+        "name": "Edsger Dijkstra"
+      },
+      "status": "void",
+      "total_minor": 128699,
+      "currency": "THB",
+      "issued_on": "2026-02-24"
+    },
+    {
+      "id": "inv_29",
+      "number": "INV-1028",
+      "customer": {
+        "id": "9",
+        "name": "Donald Knuth"
+      },
+      "status": "draft",
+      "total_minor": 128836,
+      "currency": "THB",
+      "issued_on": "2026-02-26"
+    },
+    {
+      "id": "inv_30",
+      "number": "INV-1029",
+      "customer": {
+        "id": "10",
+        "name": "Leslie Lamport"
+      },
+      "status": "issued",
+      "total_minor": 128973,
+      "currency": "THB",
+      "issued_on": "2026-02-28"
+    },
+    {
+      "id": "inv_31",
+      "number": "INV-1030",
+      "customer": {
+        "id": "1",
+        "name": "Ada Lovelace"
+      },
+      "status": "paid",
+      "total_minor": 129110,
+      "currency": "THB",
+      "issued_on": "2026-03-02"
+    },
+    {
+      "id": "inv_32",
+      "number": "INV-1031",
+      "customer": {
+        "id": "2",
+        "name": "Grace Hopper"
+      },
+      "status": "void",
+      "total_minor": 129247,
+      "currency": "THB",
+      "issued_on": "2026-03-04"
+    },
+    {
+      "id": "inv_33",
+      "number": "INV-1032",
+      "customer": {
+        "id": "3",
+        "name": "Linus Torvalds"
+      },
+      "status": "draft",
+      "total_minor": 129384,
+      "currency": "THB",
+      "issued_on": "2026-03-06"
+    },
+    {
+      "id": "inv_34",
+      "number": "INV-1033",
+      "customer": {
+        "id": "4",
+        "name": "Margaret Hamilton"
+      },
+      "status": "issued",
+      "total_minor": 129521,
+      "currency": "THB",
+      "issued_on": "2026-03-08"
+    },
+    {
+      "id": "inv_35",
+      "number": "INV-1034",
+      "customer": {
+        "id": "5",
+        "name": "Ken Thompson"
+      },
+      "status": "paid",
+      "total_minor": 129658,
+      "currency": "THB",
+      "issued_on": "2026-03-10"
+    },
+    {
+      "id": "inv_36",
+      "number": "INV-1035",
+      "customer": {
+        "id": "6",
+        "name": "Barbara Liskov"
+      },
+      "status": "void",
+      "total_minor": 129795,
+      "currency": "THB",
+      "issued_on": "2026-03-12"
+    },
+    {
+      "id": "inv_37",
+      "number": "INV-1036",
+      "customer": {
+        "id": "7",
+        "name": "Alan Turing"
+      },
+      "status": "draft",
+      "total_minor": 129932,
+      "currency": "THB",
+      "issued_on": "2026-03-14"
+    },
+    {
+      "id": "inv_38",
+      "number": "INV-1037",
+      "customer": {
+        "id": "8",
+        "name": "Edsger Dijkstra"
+      },
+      "status": "issued",
+      "total_minor": 130069,
+      "currency": "THB",
+      "issued_on": "2026-03-16"
+    },
+    {
+      "id": "inv_39",
+      "number": "INV-1038",
+      "customer": {
+        "id": "9",
+        "name": "Donald Knuth"
+      },
+      "status": "paid",
+      "total_minor": 130206,
+      "currency": "THB",
+      "issued_on": "2026-03-18"
+    },
+    {
+      "id": "inv_40",
+      "number": "INV-1039",
+      "customer": {
+        "id": "10",
+        "name": "Leslie Lamport"
+      },
+      "status": "void",
+      "total_minor": 130343,
+      "currency": "THB",
+      "issued_on": "2026-03-20"
+    },
+    {
+      "id": "inv_41",
+      "number": "INV-1040",
+      "customer": {
+        "id": "1",
+        "name": "Ada Lovelace"
+      },
+      "status": "draft",
+      "total_minor": 130480,
+      "currency": "THB",
+      "issued_on": "2026-03-22"
+    },
+    {
+      "id": "inv_42",
+      "number": "INV-1041",
+      "customer": {
+        "id": "2",
+        "name": "Grace Hopper"
+      },
+      "status": "issued",
+      "total_minor": 130617,
+      "currency": "THB",
+      "issued_on": "2026-03-24"
+    },
+    {
+      "id": "inv_43",
+      "number": "INV-1042",
+      "customer": {
+        "id": "3",
+        "name": "Linus Torvalds"
+      },
+      "status": "paid",
+      "total_minor": 130754,
+      "currency": "THB",
+      "issued_on": "2026-03-26"
+    },
+    {
+      "id": "inv_44",
+      "number": "INV-1043",
+      "customer": {
+        "id": "4",
+        "name": "Margaret Hamilton"
+      },
+      "status": "void",
+      "total_minor": 130891,
+      "currency": "THB",
+      "issued_on": "2026-03-28"
+    },
+    {
+      "id": "inv_45",
+      "number": "INV-1044",
+      "customer": {
+        "id": "5",
+        "name": "Ken Thompson"
+      },
+      "status": "draft",
+      "total_minor": 131028,
+      "currency": "THB",
+      "issued_on": "2026-03-30"
+    },
+    {
+      "id": "inv_46",
+      "number": "INV-1045",
+      "customer": {
+        "id": "6",
+        "name": "Barbara Liskov"
+      },
+      "status": "issued",
+      "total_minor": 131165,
+      "currency": "THB",
+      "issued_on": "2026-04-01"
+    },
+    {
+      "id": "inv_47",
+      "number": "INV-1046",
+      "customer": {
+        "id": "7",
+        "name": "Alan Turing"
+      },
+      "status": "paid",
+      "total_minor": 131302,
+      "currency": "THB",
+      "issued_on": "2026-04-03"
+    },
+    {
+      "id": "inv_48",
+      "number": "INV-1047",
+      "customer": {
+        "id": "8",
+        "name": "Edsger Dijkstra"
+      },
+      "status": "void",
+      "total_minor": 131439,
+      "currency": "THB",
+      "issued_on": "2026-04-05"
+    },
+    {
+      "id": "inv_49",
+      "number": "INV-1048",
+      "customer": {
+        "id": "9",
+        "name": "Donald Knuth"
+      },
+      "status": "draft",
+      "total_minor": 131576,
+      "currency": "THB",
+      "issued_on": "2026-04-07"
+    },
+    {
+      "id": "inv_50",
+      "number": "INV-1049",
+      "customer": {
+        "id": "10",
+        "name": "Leslie Lamport"
+      },
+      "status": "issued",
+      "total_minor": 131713,
+      "currency": "THB",
+      "issued_on": "2026-04-09"
+    },
+    {
+      "id": "inv_51",
+      "number": "INV-1050",
+      "customer": {
+        "id": "1",
+        "name": "Ada Lovelace"
+      },
+      "status": "paid",
+      "total_minor": 131850,
+      "currency": "THB",
+      "issued_on": "2026-04-11"
+    },
+    {
+      "id": "inv_52",
+      "number": "INV-1051",
+      "customer": {
+        "id": "2",
+        "name": "Grace Hopper"
+      },
+      "status": "void",
+      "total_minor": 131987,
+      "currency": "THB",
+      "issued_on": "2026-04-13"
+    },
+    {
+      "id": "inv_53",
+      "number": "INV-1052",
+      "customer": {
+        "id": "3",
+        "name": "Linus Torvalds"
+      },
+      "status": "draft",
+      "total_minor": 132124,
+      "currency": "THB",
+      "issued_on": "2026-04-15"
+    },
+    {
+      "id": "inv_54",
+      "number": "INV-1053",
+      "customer": {
+        "id": "4",
+        "name": "Margaret Hamilton"
+      },
+      "status": "issued",
+      "total_minor": 132261,
+      "currency": "THB",
+      "issued_on": "2026-04-17"
+    },
+    {
+      "id": "inv_55",
+      "number": "INV-1054",
+      "customer": {
+        "id": "5",
+        "name": "Ken Thompson"
+      },
+      "status": "paid",
+      "total_minor": 132398,
+      "currency": "THB",
+      "issued_on": "2026-04-19"
+    },
+    {
+      "id": "inv_56",
+      "number": "INV-1055",
+      "customer": {
+        "id": "6",
+        "name": "Barbara Liskov"
+      },
+      "status": "void",
+      "total_minor": 132535,
+      "currency": "THB",
+      "issued_on": "2026-04-21"
+    },
+    {
+      "id": "inv_57",
+      "number": "INV-1056",
+      "customer": {
+        "id": "7",
+        "name": "Alan Turing"
+      },
+      "status": "draft",
+      "total_minor": 132672,
+      "currency": "THB",
+      "issued_on": "2026-04-23"
+    },
+    {
+      "id": "inv_58",
+      "number": "INV-1057",
+      "customer": {
+        "id": "8",
+        "name": "Edsger Dijkstra"
+      },
+      "status": "issued",
+      "total_minor": 132809,
+      "currency": "THB",
+      "issued_on": "2026-04-25"
+    },
+    {
+      "id": "inv_59",
+      "number": "INV-1058",
+      "customer": {
+        "id": "9",
+        "name": "Donald Knuth"
+      },
+      "status": "paid",
+      "total_minor": 132946,
+      "currency": "THB",
+      "issued_on": "2026-04-27"
+    },
+    {
+      "id": "inv_60",
+      "number": "INV-1059",
+      "customer": {
+        "id": "10",
+        "name": "Leslie Lamport"
+      },
+      "status": "void",
+      "total_minor": 133083,
+      "currency": "THB",
+      "issued_on": "2026-04-29"
+    },
+    {
+      "id": "inv_61",
+      "number": "INV-1060",
+      "customer": {
+        "id": "1",
+        "name": "Ada Lovelace"
+      },
+      "status": "draft",
+      "total_minor": 133220,
+      "currency": "THB",
+      "issued_on": "2026-05-01"
+    },
+    {
+      "id": "inv_62",
+      "number": "INV-1061",
+      "customer": {
+        "id": "2",
+        "name": "Grace Hopper"
+      },
+      "status": "issued",
+      "total_minor": 133357,
+      "currency": "THB",
+      "issued_on": "2026-05-03"
+    },
+    {
+      "id": "inv_63",
+      "number": "INV-1062",
+      "customer": {
+        "id": "3",
+        "name": "Linus Torvalds"
+      },
+      "status": "paid",
+      "total_minor": 133494,
+      "currency": "THB",
+      "issued_on": "2026-05-05"
+    },
+    {
+      "id": "inv_64",
+      "number": "INV-1063",
+      "customer": {
+        "id": "4",
+        "name": "Margaret Hamilton"
+      },
+      "status": "void",
+      "total_minor": 133631,
+      "currency": "THB",
+      "issued_on": "2026-05-07"
+    },
+    {
+      "id": "inv_65",
+      "number": "INV-1064",
+      "customer": {
+        "id": "5",
+        "name": "Ken Thompson"
+      },
+      "status": "draft",
+      "total_minor": 133768,
+      "currency": "THB",
+      "issued_on": "2026-05-09"
+    },
+    {
+      "id": "inv_66",
+      "number": "INV-1065",
+      "customer": {
+        "id": "6",
+        "name": "Barbara Liskov"
+      },
+      "status": "issued",
+      "total_minor": 133905,
+      "currency": "THB",
+      "issued_on": "2026-05-11"
+    },
+    {
+      "id": "inv_67",
+      "number": "INV-1066",
+      "customer": {
+        "id": "7",
+        "name": "Alan Turing"
+      },
+      "status": "paid",
+      "total_minor": 134042,
+      "currency": "THB",
+      "issued_on": "2026-05-13"
+    },
+    {
+      "id": "inv_68",
+      "number": "INV-1067",
+      "customer": {
+        "id": "8",
+        "name": "Edsger Dijkstra"
+      },
+      "status": "void",
+      "total_minor": 134179,
+      "currency": "THB",
+      "issued_on": "2026-05-15"
+    },
+    {
+      "id": "inv_69",
+      "number": "INV-1068",
+      "customer": {
+        "id": "9",
+        "name": "Donald Knuth"
+      },
+      "status": "draft",
+      "total_minor": 134316,
+      "currency": "THB",
+      "issued_on": "2026-05-17"
+    },
+    {
+      "id": "inv_70",
+      "number": "INV-1069",
+      "customer": {
+        "id": "10",
+        "name": "Leslie Lamport"
+      },
+      "status": "issued",
+      "total_minor": 134453,
+      "currency": "THB",
+      "issued_on": "2026-05-19"
+    },
+    {
+      "id": "inv_71",
+      "number": "INV-1070",
+      "customer": {
+        "id": "1",
+        "name": "Ada Lovelace"
+      },
+      "status": "paid",
+      "total_minor": 134590,
+      "currency": "THB",
+      "issued_on": "2026-05-21"
+    },
+    {
+      "id": "inv_72",
+      "number": "INV-1071",
+      "customer": {
+        "id": "2",
+        "name": "Grace Hopper"
+      },
+      "status": "void",
+      "total_minor": 134727,
+      "currency": "THB",
+      "issued_on": "2026-05-23"
+    },
+    {
+      "id": "inv_73",
+      "number": "INV-1072",
+      "customer": {
+        "id": "3",
+        "name": "Linus Torvalds"
+      },
+      "status": "draft",
+      "total_minor": 134864,
+      "currency": "THB",
+      "issued_on": "2026-05-25"
+    },
+    {
+      "id": "inv_74",
+      "number": "INV-1073",
+      "customer": {
+        "id": "4",
+        "name": "Margaret Hamilton"
+      },
+      "status": "issued",
+      "total_minor": 135001,
+      "currency": "THB",
+      "issued_on": "2026-05-27"
+    },
+    {
+      "id": "inv_75",
+      "number": "INV-1074",
+      "customer": {
+        "id": "5",
+        "name": "Ken Thompson"
+      },
+      "status": "paid",
+      "total_minor": 135138,
+      "currency": "THB",
+      "issued_on": "2026-05-29"
+    },
+    {
+      "id": "inv_76",
+      "number": "INV-1075",
+      "customer": {
+        "id": "6",
+        "name": "Barbara Liskov"
+      },
+      "status": "void",
+      "total_minor": 135275,
+      "currency": "THB",
+      "issued_on": "2026-05-31"
+    },
+    {
+      "id": "inv_77",
+      "number": "INV-1076",
+      "customer": {
+        "id": "7",
+        "name": "Alan Turing"
+      },
+      "status": "draft",
+      "total_minor": 135412,
+      "currency": "THB",
+      "issued_on": "2026-06-02"
+    },
+    {
+      "id": "inv_78",
+      "number": "INV-1077",
+      "customer": {
+        "id": "8",
+        "name": "Edsger Dijkstra"
+      },
+      "status": "issued",
+      "total_minor": 135549,
+      "currency": "THB",
+      "issued_on": "2026-06-04"
+    },
+    {
+      "id": "inv_79",
+      "number": "INV-1078",
+      "customer": {
+        "id": "9",
+        "name": "Donald Knuth"
+      },
+      "status": "paid",
+      "total_minor": 135686,
+      "currency": "THB",
+      "issued_on": "2026-06-06"
+    },
+    {
+      "id": "inv_80",
+      "number": "INV-1079",
+      "customer": {
+        "id": "10",
+        "name": "Leslie Lamport"
+      },
+      "status": "void",
+      "total_minor": 135823,
+      "currency": "THB",
+      "issued_on": "2026-06-08"
+    },
+    {
+      "id": "inv_81",
+      "number": "INV-1080",
+      "customer": {
+        "id": "1",
+        "name": "Ada Lovelace"
+      },
+      "status": "draft",
+      "total_minor": 135960,
+      "currency": "THB",
+      "issued_on": "2026-06-10"
+    },
+    {
+      "id": "inv_82",
+      "number": "INV-1081",
+      "customer": {
+        "id": "2",
+        "name": "Grace Hopper"
+      },
+      "status": "issued",
+      "total_minor": 136097,
+      "currency": "THB",
+      "issued_on": "2026-06-12"
+    },
+    {
+      "id": "inv_83",
+      "number": "INV-1082",
+      "customer": {
+        "id": "3",
+        "name": "Linus Torvalds"
+      },
+      "status": "paid",
+      "total_minor": 136234,
+      "currency": "THB",
+      "issued_on": "2026-06-14"
+    },
+    {
+      "id": "inv_84",
+      "number": "INV-1083",
+      "customer": {
+        "id": "4",
+        "name": "Margaret Hamilton"
+      },
+      "status": "void",
+      "total_minor": 136371,
+      "currency": "THB",
+      "issued_on": "2026-06-16"
+    },
+    {
+      "id": "inv_85",
+      "number": "INV-1084",
+      "customer": {
+        "id": "5",
+        "name": "Ken Thompson"
+      },
+      "status": "draft",
+      "total_minor": 136508,
+      "currency": "THB",
+      "issued_on": "2026-06-18"
+    },
+    {
+      "id": "inv_86",
+      "number": "INV-1085",
+      "customer": {
+        "id": "6",
+        "name": "Barbara Liskov"
+      },
+      "status": "issued",
+      "total_minor": 136645,
+      "currency": "THB",
+      "issued_on": "2026-06-20"
+    },
+    {
+      "id": "inv_87",
+      "number": "INV-1086",
+      "customer": {
+        "id": "7",
+        "name": "Alan Turing"
+      },
+      "status": "paid",
+      "total_minor": 136782,
+      "currency": "THB",
+      "issued_on": "2026-06-22"
+    },
+    {
+      "id": "inv_88",
+      "number": "INV-1087",
+      "customer": {
+        "id": "8",
+        "name": "Edsger Dijkstra"
+      },
+      "status": "void",
+      "total_minor": 136919,
+      "currency": "THB",
+      "issued_on": "2026-06-24"
+    },
+    {
+      "id": "inv_89",
+      "number": "INV-1088",
+      "customer": {
+        "id": "9",
+        "name": "Donald Knuth"
+      },
+      "status": "draft",
+      "total_minor": 137056,
+      "currency": "THB",
+      "issued_on": "2026-06-26"
+    },
+    {
+      "id": "inv_90",
+      "number": "INV-1089",
+      "customer": {
+        "id": "10",
+        "name": "Leslie Lamport"
+      },
+      "status": "issued",
+      "total_minor": 137193,
+      "currency": "THB",
+      "issued_on": "2026-06-28"
+    },
+    {
+      "id": "inv_91",
+      "number": "INV-1090",
+      "customer": {
+        "id": "1",
+        "name": "Ada Lovelace"
+      },
+      "status": "paid",
+      "total_minor": 137330,
+      "currency": "THB",
+      "issued_on": "2026-06-30"
+    },
+    {
+      "id": "inv_92",
+      "number": "INV-1091",
+      "customer": {
+        "id": "2",
+        "name": "Grace Hopper"
+      },
+      "status": "void",
+      "total_minor": 137467,
+      "currency": "THB",
+      "issued_on": "2026-07-02"
+    },
+    {
+      "id": "inv_93",
+      "number": "INV-1092",
+      "customer": {
+        "id": "3",
+        "name": "Linus Torvalds"
+      },
+      "status": "draft",
+      "total_minor": 137604,
+      "currency": "THB",
+      "issued_on": "2026-07-04"
+    },
+    {
+      "id": "inv_94",
+      "number": "INV-1093",
+      "customer": {
+        "id": "4",
+        "name": "Margaret Hamilton"
+      },
+      "status": "issued",
+      "total_minor": 137741,
+      "currency": "THB",
+      "issued_on": "2026-07-06"
+    },
+    {
+      "id": "inv_95",
+      "number": "INV-1094",
+      "customer": {
+        "id": "5",
+        "name": "Ken Thompson"
+      },
+      "status": "paid",
+      "total_minor": 137878,
+      "currency": "THB",
+      "issued_on": "2026-07-08"
+    },
+    {
+      "id": "inv_96",
+      "number": "INV-1095",
+      "customer": {
+        "id": "6",
+        "name": "Barbara Liskov"
+      },
+      "status": "void",
+      "total_minor": 138015,
+      "currency": "THB",
+      "issued_on": "2026-07-10"
+    },
+    {
+      "id": "inv_97",
+      "number": "INV-1096",
+      "customer": {
+        "id": "7",
+        "name": "Alan Turing"
+      },
+      "status": "draft",
+      "total_minor": 138152,
+      "currency": "THB",
+      "issued_on": "2026-07-12"
+    },
+    {
+      "id": "inv_98",
+      "number": "INV-1097",
+      "customer": {
+        "id": "8",
+        "name": "Edsger Dijkstra"
+      },
+      "status": "issued",
+      "total_minor": 138289,
+      "currency": "THB",
+      "issued_on": "2026-07-14"
+    },
+    {
+      "id": "inv_99",
+      "number": "INV-1098",
+      "customer": {
+        "id": "9",
+        "name": "Donald Knuth"
+      },
+      "status": "paid",
+      "total_minor": 138426,
+      "currency": "THB",
+      "issued_on": "2026-07-16"
+    },
+    {
+      "id": "inv_100",
+      "number": "INV-1099",
+      "customer": {
+        "id": "10",
+        "name": "Leslie Lamport"
+      },
+      "status": "void",
+      "total_minor": 138563,
+      "currency": "THB",
+      "issued_on": "2026-07-18"
+    }
+  ],
+  "pagination": {
+    "kind": "offset",
+    "page": 1,
+    "perPage": 100,
+    "total": 125,
+    "pageCount": 2
+  }
+}
