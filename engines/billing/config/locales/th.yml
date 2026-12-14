@@ -4,6 +4,10 @@ th:
       title: "Billing"
     invoices:
       title: "ใบแจ้งหนี้"
+      new: "ใบแจ้งหนี้ใหม่"
+      create: "สร้างใบแจ้งหนี้"
+      created: "สร้างใบแจ้งหนี้ %{number} แล้ว"
+      back: "กลับ"
       caption: "รายการใบแจ้งหนี้"
       empty: "ยังไม่มีใบแจ้งหนี้"
       number: "เลขที่ใบแจ้งหนี้"
@@ -14,7 +18,9 @@ th:
       statuses:
         draft: "ฉบับร่าง"
         issued: "ออกแล้ว"
+        open: "เปิด"
         paid: "ชำระแล้ว"
+        cancelled: "ยกเลิกแล้ว"
         void: "ยกเลิก"
       pagination: "การแบ่งหน้า"
       previous: "ก่อนหน้า"
