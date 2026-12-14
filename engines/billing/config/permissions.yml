@@ -1,2 +1,6 @@
+---
 billing:
-  widgets: [read]
+  widgets:
+  - read
+  invoice:
+  - read

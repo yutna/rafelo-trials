@@ -1,5 +1,6 @@
 {
   "grants": [
+    "billing:invoice:read",
     "billing:widgets:read",
     "drift:invoice:create",
     "drift:invoice:read",
