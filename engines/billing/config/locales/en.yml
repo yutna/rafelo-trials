@@ -4,6 +4,10 @@ en:
       title: "Billing"
     invoices:
       title: "Invoices"
+      new: "New invoice"
+      create: "Create invoice"
+      created: "Invoice %{number} created."
+      back: "Back"
       empty: "No invoices yet."
       pagination: "Pagination"
       previous: "Previous"
@@ -11,10 +15,17 @@ en:
       number: "Invoice number"
       customer: "Customer"
       status: "Status"
+      status_hint: "Open, paid, or cancelled"
       total: "Total"
       issued_on: "Issued on"
+      validation:
+        blank: "can't be blank"
+        too_long: "is too long"
+        invalid: "is not valid"
       statuses:
         draft: "Draft"
         issued: "Issued"
         paid: "Paid"
         void: "Void"
+        open: "Open"
+        cancelled: "Cancelled"

@@ -40,7 +40,9 @@
                   "draft",
                   "issued",
                   "paid",
-                  "void"
+                  "void",
+                  "open",
+                  "cancelled"
                 ]
               },
               "total": {
@@ -86,11 +88,15 @@
         },
         "indexHref": {
           "type": "string"
+        },
+        "newHref": {
+          "type": "string"
         }
       },
       "required": [
         "items",
-        "indexHref"
+        "indexHref",
+        "newHref"
       ],
       "additionalProperties": false
     },
@@ -230,7 +236,30 @@
     },
     "can": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "invoice.create": {
+          "type": "object",
+          "properties": {
+            "allowed": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "allowed",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "invoice.create"
+      ],
       "additionalProperties": false
     }
   },

@@ -35,6 +35,8 @@ beforeAll(async () => {
               issued: "Issued",
               paid: "Paid",
               void: "Void",
+              open: "Open",
+              cancelled: "Cancelled",
             },
           },
         },
@@ -53,6 +55,8 @@ beforeAll(async () => {
               issued: "ออกแล้ว",
               paid: "ชำระแล้ว",
               void: "ยกเลิก",
+              open: "เปิด",
+              cancelled: "ยกเลิกแล้ว",
             },
           },
         },
@@ -97,6 +101,23 @@ describe("InvoicesList", () => {
     );
     expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent(
       "No invoices yet.",
+    );
+  });
+
+  it("renders the create-form status labels", () => {
+    const open = { ...invoice, id: "inv_open", status: "open" as const };
+    const cancelled = { ...invoice, id: "inv_cancelled", status: "cancelled" as const };
+    render(
+      <I18nProvider locale="en" timeZone="UTC">
+        <InvoicesList items={[open, cancelled]} emptyLabel="No invoices yet." />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByTestId("billing.invoices.index.row.inv_open.status")).toHaveTextContent(
+      "Open",
+    );
+    expect(screen.getByTestId("billing.invoices.index.row.inv_cancelled.status")).toHaveTextContent(
+      "Cancelled",
     );
   });
 
