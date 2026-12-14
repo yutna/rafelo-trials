@@ -2,6 +2,7 @@ import type { DataTableColumn, DataTableSort } from "@design_system/data_table.t
 import type { Href } from "@design_system/safe_url";
 
 import { useUiState } from "@core/lib/use_ui_state";
+import { Badge } from "@design_system/badge";
 import { Button } from "@design_system/button";
 import { Chart } from "@design_system/chart";
 import { DataTable } from "@design_system/data_table";
@@ -44,6 +45,17 @@ export function ComponentCatalogContainer({ downloadHref }: { downloadHref: Href
           <Button testId="catalog-button" onPress={() => setMenu({ open: true })}>
             {t("app:catalog.open_dialog")}
           </Button>
+          <div className="flex flex-wrap gap-2">
+            <Badge testId="catalog-badge.neutral" tone="neutral">
+              {t("app:catalog.open")}
+            </Badge>
+            <Badge testId="catalog-badge.success" tone="success">
+              {t("app:catalog.paid")}
+            </Badge>
+            <Badge testId="catalog-badge.warning" tone="warning">
+              {t("app:catalog.overdue")}
+            </Badge>
+          </div>
           <DownloadLink testId="catalog-download" href={downloadHref} download="icon.svg">
             {t("app:catalog.download")}
           </DownloadLink>
