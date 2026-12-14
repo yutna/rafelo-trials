@@ -1,3 +1,4 @@
+export { Badge } from "@design_system/badge";
 export { Button } from "@design_system/button";
 export { ComboBox } from "@design_system/combobox";
 export { ConfirmDialog } from "@design_system/confirm_dialog";
