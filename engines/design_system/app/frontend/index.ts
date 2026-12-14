@@ -1,3 +1,5 @@
+export { Badge } from "./badge";
+export type { BadgeTone } from "./badge.types";
 export { Button } from "./button";
 export { ComboBox } from "./combobox";
 export { ConfirmDialog } from "./confirm_dialog";
