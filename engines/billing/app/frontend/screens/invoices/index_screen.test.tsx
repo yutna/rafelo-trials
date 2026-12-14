@@ -1,8 +1,11 @@
 import "@testing-library/jest-dom/vitest";
+import en from "@billing/locales/en.json";
+import th from "@billing/locales/th.json";
 import { I18nProvider } from "@design_system/i18n_provider";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import i18next from "i18next";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const inertia = vi.hoisted(() => ({
   delete: vi.fn(),
@@ -29,8 +32,25 @@ const invoice = {
 };
 
 const pagination = { kind: "offset" as const, page: 1, perPage: 20, total: 1, pageCount: 1 };
+const forbidden = { "invoice.delete": { allowed: false, reason: "forbidden" } };
 
-function screenElement({
+async function renderScreen(locale: "en" | "th") {
+  await i18next.changeLanguage(locale);
+  render(
+    <I18nProvider locale={locale} timeZone="UTC">
+      <InvoicesIndexScreen
+        items={[]}
+        indexHref="/en/billing/invoices"
+        pagination={null}
+        can={forbidden}
+        meta={{ formToken: "token" }}
+        errors={{}}
+      />
+    </I18nProvider>,
+  );
+}
+
+function deleteScreen({
   allowed = true,
   errors = {},
 }: {
@@ -52,13 +72,36 @@ function screenElement({
 }
 
 describe("InvoicesIndexScreen", () => {
+  beforeAll(async () => {
+    await i18next.init({
+      lng: "en",
+      fallbackLng: "en",
+      interpolation: { escapeValue: false },
+      resources: { en: { billing: en }, th: { billing: th } },
+    });
+  });
+
   beforeEach(() => {
     inertia.delete.mockClear();
     inertia.get.mockClear();
   });
 
+  it("shows the English empty message from the catalog", async () => {
+    await renderScreen("en");
+
+    expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent(
+      "No invoices yet.",
+    );
+  });
+
+  it("shows the Thai empty message from the catalog", async () => {
+    await renderScreen("th");
+
+    expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent("ยังไม่มีใบแจ้งหนี้");
+  });
+
   it("hides the delete control from a viewer who cannot delete invoices", () => {
-    render(screenElement({ allowed: false }));
+    render(deleteScreen({ allowed: false }));
 
     expect(
       screen.queryByTestId("billing.invoices.index.row.invoice-1.delete"),
@@ -66,7 +109,7 @@ describe("InvoicesIndexScreen", () => {
   });
 
   it("deletes only after the confirmation is accepted", async () => {
-    render(screenElement({}));
+    render(deleteScreen({}));
 
     await userEvent.click(screen.getByTestId("billing.invoices.index.row.invoice-1.delete"));
 
@@ -96,7 +139,7 @@ describe("InvoicesIndexScreen", () => {
   });
 
   it("shows the message from a refused delete", () => {
-    render(screenElement({ errors: { base: "This form has expired. Reload the page." } }));
+    render(deleteScreen({ errors: { base: "This form has expired. Reload the page." } }));
 
     expect(screen.getByTestId("billing.invoices.index.base-error")).toHaveTextContent(
       "This form has expired. Reload the page.",
