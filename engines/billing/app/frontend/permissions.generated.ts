@@ -2,4 +2,5 @@
 
 export const Permissions = {
   WIDGETS_READ: "billing:widgets:read",
+  INVOICE_READ: "billing:invoice:read",
 } as const;
