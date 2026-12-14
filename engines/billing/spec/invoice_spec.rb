@@ -64,6 +64,7 @@ RSpec.describe RafeloTrials::Billing::InvoicesGateway do
 
     expect(invoice).to have_attributes(
       id: "invoice-201", number: "INV-1201", customer_name: "Ada",
+      customer_email: "customer.7@example.test",
       status: "open", total_minor: 125_000, currency: "THB"
     )
   end

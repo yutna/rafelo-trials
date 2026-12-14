@@ -64,6 +64,7 @@ RSpec.describe "billing/invoices", type: :request do
       "id" => "inv_1",
       "number" => "INV-1000",
       "customerName" => "Ada Lovelace",
+      "customerEmail" => "customer.1@example.test",
       "status" => "draft",
       "issuedOn" => "2026-01-01"
     )

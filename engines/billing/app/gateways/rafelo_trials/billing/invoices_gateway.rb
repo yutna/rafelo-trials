@@ -6,7 +6,9 @@ module RafeloTrials
       upstream :api
       token :viewer
 
-      Invoice = Data.define(:id, :number, :customer_name, :status, :total_minor, :currency, :issued_on)
+      Invoice = Data.define(
+        :id, :number, :customer_name, :customer_email, :status, :total_minor, :currency, :issued_on
+      )
       InvoicesPage = Data.define(:items, :total)
 
       def list(query)
@@ -50,6 +52,7 @@ module RafeloTrials
           id: row.fetch("id").to_s,
           number: row.fetch("number"),
           customer_name: customer.fetch("name"),
+          customer_email: row.fetch("customer_email"),
           status: row.fetch("status"),
           total_minor: row.fetch("total_minor"),
           currency: row.fetch("currency"),
