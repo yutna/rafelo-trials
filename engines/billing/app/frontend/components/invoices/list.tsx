@@ -53,7 +53,13 @@ export function InvoicesList({ items, emptyLabel }: { items: InvoiceRow[]; empty
               {invoice.number}
             </th>
             <td data-testid={`billing.invoices.index.row.${invoice.id}.customer`}>
-              {invoice.customerName}
+              <div>{invoice.customerName}</div>
+              <div
+                data-testid={`billing.invoices.index.row.${invoice.id}.customer-email`}
+                className="text-muted-foreground"
+              >
+                {invoice.customerEmail}
+              </div>
             </td>
             <td data-testid={`billing.invoices.index.row.${invoice.id}.status`}>
               {invoice.status}
