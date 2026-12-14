@@ -4,4 +4,5 @@ billing:
   - read
   invoice:
   - read
+  - create
   - delete

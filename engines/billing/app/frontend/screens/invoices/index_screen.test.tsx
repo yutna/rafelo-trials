@@ -41,6 +41,7 @@ async function renderScreen(locale: "en" | "th") {
       <InvoicesIndexScreen
         items={[]}
         indexHref="/en/billing/invoices"
+        newHref="/en/billing/invoices/new"
         pagination={null}
         can={forbidden}
         meta={{ formToken: "token" }}
@@ -62,6 +63,7 @@ function deleteScreen({
       <InvoicesIndexScreen
         items={[invoice]}
         indexHref="/en/billing/invoices"
+        newHref="/en/billing/invoices/new"
         pagination={pagination}
         can={{ "invoice.delete": { allowed, reason: allowed ? null : "forbidden" } }}
         meta={{ formToken: "token" }}

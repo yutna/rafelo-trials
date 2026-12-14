@@ -1,5 +1,6 @@
 {
   "grants": [
+    "billing:invoice:create",
     "billing:invoice:delete",
     "billing:invoice:read",
     "billing:widgets:read",

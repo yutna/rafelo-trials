@@ -16,8 +16,9 @@ export const pageSchema = definePage({
   data: z.object({
     items: z.array(invoiceSchema),
     indexHref: hrefSchema,
+    newHref: hrefSchema,
   }),
   meta: z.object({ formToken: z.string() }),
   query: z.object({}),
-  can: ["invoice.delete"] as const,
+  can: ["invoice.create", "invoice.delete"] as const,
 });
