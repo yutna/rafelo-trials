@@ -39,6 +39,29 @@ describe("InvoicesList", () => {
     );
   });
 
+  it("renders the list and create-form status vocabularies", () => {
+    const items = [
+      { ...invoice, id: "inv-draft", status: "draft" },
+      { ...invoice, id: "inv-void", status: "void" },
+      { ...invoice, id: "inv-open", status: "open" },
+      { ...invoice, id: "inv-cancelled", status: "cancelled" },
+    ];
+    render(<InvoicesList items={items} emptyLabel="No invoices yet." />);
+
+    expect(screen.getByTestId("billing.invoices.index.row.inv-draft.status")).toHaveTextContent(
+      "draft",
+    );
+    expect(screen.getByTestId("billing.invoices.index.row.inv-void.status")).toHaveTextContent(
+      "void",
+    );
+    expect(screen.getByTestId("billing.invoices.index.row.inv-open.status")).toHaveTextContent(
+      "open",
+    );
+    expect(screen.getByTestId("billing.invoices.index.row.inv-cancelled.status")).toHaveTextContent(
+      "cancelled",
+    );
+  });
+
   it("renders the translated empty state", () => {
     render(<InvoicesList items={[]} emptyLabel="No invoices yet." />);
 
