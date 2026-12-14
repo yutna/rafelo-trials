@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
 import { InvoicesList } from "./list";
 
@@ -11,6 +12,8 @@ const labels = {
   status: "Status",
   total: "Total",
   issuedOn: "Issue date",
+  actions: "Actions",
+  delete: "Delete",
 };
 
 const statusLabels = {
@@ -27,6 +30,7 @@ const invoice = {
   status: "issued",
   total: { minor: 125_000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-01",
+  deleteHref: "/en/billing/invoices/invoice-1",
 };
 
 describe("InvoicesList", () => {
@@ -72,5 +76,42 @@ describe("InvoicesList", () => {
     expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent(
       "No invoices yet.",
     );
+  });
+
+  it("hides the delete control when the viewer cannot delete invoices", () => {
+    render(
+      <InvoicesList
+        items={[invoice]}
+        emptyLabel="No invoices yet."
+        labels={labels}
+        statusLabels={statusLabels}
+      />,
+    );
+
+    expect(
+      screen.queryByTestId("billing.invoices.index.row.invoice-1.delete"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("billing.invoices.index.header.actions")).not.toBeInTheDocument();
+  });
+
+  it("asks the container to delete the row from its own control", async () => {
+    const onDeleteRequest = vi.fn();
+    render(
+      <InvoicesList
+        items={[invoice]}
+        emptyLabel="No invoices yet."
+        labels={labels}
+        statusLabels={statusLabels}
+        onDeleteRequest={onDeleteRequest}
+      />,
+    );
+
+    expect(screen.getByTestId("billing.invoices.index.header.actions")).toBeVisible();
+    const control = screen.getByTestId("billing.invoices.index.row.invoice-1.delete");
+    expect(control).toHaveAccessibleName("Delete INV-1000");
+
+    await userEvent.click(control);
+
+    expect(onDeleteRequest).toHaveBeenCalledWith("invoice-1");
   });
 });

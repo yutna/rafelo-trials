@@ -4,6 +4,7 @@ module RafeloTrials
   module Billing
     class InvoicePolicy < Rafelo::Core::BasePolicy
       def index? = permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_READ)
+      def destroy? = permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_DELETE)
     end
   end
 end

@@ -65,6 +65,9 @@
               },
               "issuedOn": {
                 "type": "string"
+              },
+              "deleteHref": {
+                "type": "string"
               }
             },
             "required": [
@@ -73,7 +76,8 @@
               "customerName",
               "status",
               "total",
-              "issuedOn"
+              "issuedOn",
+              "deleteHref"
             ],
             "additionalProperties": false
           }
@@ -90,7 +94,14 @@
     },
     "meta": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "formToken": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "formToken"
+      ],
       "additionalProperties": false
     },
     "query": {
@@ -181,7 +192,30 @@
     },
     "can": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "invoice.delete": {
+          "type": "object",
+          "properties": {
+            "allowed": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "allowed",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "invoice.delete"
+      ],
       "additionalProperties": false
     }
   },

@@ -1,3 +1,4 @@
+import { Button } from "@design_system/button";
 import { EmptyState } from "@design_system/empty_state";
 import { formatDate, formatMoney } from "@design_system/formatters";
 import { useLocale } from "@design_system/i18n_provider";
@@ -11,6 +12,8 @@ type Labels = {
   status: string;
   total: string;
   issuedOn: string;
+  actions: string;
+  delete: string;
 };
 
 export function InvoicesList({
@@ -18,11 +21,13 @@ export function InvoicesList({
   emptyLabel,
   labels,
   statusLabels,
+  onDeleteRequest,
 }: {
   items: InvoiceListRow[];
   emptyLabel: string;
   labels: Labels;
   statusLabels: Record<string, string>;
+  onDeleteRequest?: (id: string) => void;
 }) {
   const { locale } = useLocale();
 
@@ -70,6 +75,15 @@ export function InvoicesList({
           >
             {labels.issuedOn}
           </th>
+          {onDeleteRequest ? (
+            <th
+              scope="col"
+              data-testid="billing.invoices.index.header.actions"
+              className="border-b px-2 py-2"
+            >
+              {labels.actions}
+            </th>
+          ) : null}
         </tr>
       </thead>
       <tbody>
@@ -110,6 +124,20 @@ export function InvoicesList({
             >
               {formatDate(invoice.issuedOn, locale)}
             </td>
+            {onDeleteRequest ? (
+              <td
+                data-testid={`billing.invoices.index.row.${invoice.id}.actions`}
+                className="border-b px-2 py-2"
+              >
+                <Button
+                  testId={`billing.invoices.index.row.${invoice.id}.delete`}
+                  variant="danger"
+                  onPress={() => onDeleteRequest(invoice.id)}
+                >
+                  {labels.delete} <span className="sr-only">{invoice.number}</span>
+                </Button>
+              </td>
+            ) : null}
           </tr>
         ))}
       </tbody>
