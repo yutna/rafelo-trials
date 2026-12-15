@@ -21,6 +21,14 @@ vi.mock("@inertiajs/react", () => ({
     </a>
   ),
   router: { get: vi.fn() },
+  useForm: (data: Record<string, string>) => ({
+    data,
+    errors: {},
+    processing: false,
+    setData: vi.fn(),
+    transform: vi.fn(),
+    delete: vi.fn(),
+  }),
 }));
 
 import { InvoicesIndexContainer } from "./index_container";
@@ -46,6 +54,8 @@ const baseProps = {
   indexHref: "/en/billing/invoices",
   newInvoiceHref: "/en/billing/invoices/new",
   pagination: null,
+  meta: { formToken: "token" },
+  errors: {},
 };
 
 function renderContainer(allowed: boolean) {
@@ -53,7 +63,10 @@ function renderContainer(allowed: boolean) {
     <I18nProvider locale="en" timeZone="UTC">
       <InvoicesIndexContainer
         {...baseProps}
-        can={{ "invoice.create": { allowed, reason: allowed ? null : "forbidden" } }}
+        can={{
+          "invoice.create": { allowed, reason: allowed ? null : "forbidden" },
+          "invoice.delete": { allowed: false, reason: "forbidden" },
+        }}
       />
     </I18nProvider>,
   );

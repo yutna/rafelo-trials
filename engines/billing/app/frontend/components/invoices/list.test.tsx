@@ -2,7 +2,8 @@ import "@testing-library/jest-dom/vitest";
 import { formatDate, formatMoney } from "@design_system/formatters";
 import { I18nProvider } from "@design_system/i18n_provider";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
 import { InvoicesList } from "./list";
 
@@ -12,6 +13,8 @@ const labels = {
   status: "Status",
   total: "Total",
   issuedOn: "Issue date",
+  actions: "Actions",
+  delete: "Delete",
 };
 
 const invoice = {
@@ -22,6 +25,7 @@ const invoice = {
   status: "issued",
   total: { minor: 1250, currency: "THB", exponent: 2 },
   issuedOn: "2026-11-12",
+  deleteHref: "/en/billing/invoices/inv_1",
 };
 
 describe("InvoicesList", () => {
@@ -32,6 +36,8 @@ describe("InvoicesList", () => {
         emptyLabel="No invoices yet."
         caption="Invoices"
         labels={labels}
+        canDelete={false}
+        onDelete={() => undefined}
       />,
     );
 
@@ -57,6 +63,25 @@ describe("InvoicesList", () => {
     expect(screen.getByTestId("billing.invoices.index.row.inv_1.issued-on")).toHaveTextContent(
       formatDate("2026-11-12", "en"),
     );
+    expect(screen.queryByTestId("billing.invoices.index.row.inv_1.delete")).not.toBeInTheDocument();
+  });
+
+  it("shows the delete control only with permission and reports the chosen invoice", async () => {
+    const onDelete = vi.fn();
+    render(
+      <InvoicesList
+        items={[invoice]}
+        emptyLabel="No invoices yet."
+        caption="Invoices"
+        labels={labels}
+        canDelete
+        onDelete={onDelete}
+      />,
+    );
+
+    await userEvent.click(screen.getByTestId("billing.invoices.index.row.inv_1.delete"));
+
+    expect(onDelete).toHaveBeenCalledWith(invoice);
   });
 
   it("shows the Thai Buddhist Era year in the Thai locale", () => {
@@ -67,6 +92,8 @@ describe("InvoicesList", () => {
           emptyLabel="ยังไม่มีใบแจ้งหนี้"
           caption="ใบแจ้งหนี้"
           labels={labels}
+          canDelete={false}
+          onDelete={() => undefined}
         />
       </I18nProvider>,
     );
@@ -78,7 +105,14 @@ describe("InvoicesList", () => {
 
   it("renders the translated empty state", () => {
     render(
-      <InvoicesList items={[]} emptyLabel="No invoices yet." caption="Invoices" labels={labels} />,
+      <InvoicesList
+        items={[]}
+        emptyLabel="No invoices yet."
+        caption="Invoices"
+        labels={labels}
+        canDelete
+        onDelete={() => undefined}
+      />,
     );
 
     expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent(
