@@ -1,8 +1,8 @@
+import type { InvoiceListRow } from "@billing/components/invoices/list.types";
 import type { Href } from "@design_system/safe_url";
 
 import { InvoicesList } from "@billing/components/invoices/list";
 import { useBillingTranslation } from "@billing/i18n";
-import { Link } from "@design_system/link";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
 
@@ -22,28 +22,30 @@ type PaginationData =
     };
 
 type Props = {
-  items: {
-    id: string;
-    label: string;
-    showHref: Href | null;
-    editHref: Href | null;
-  }[];
+  items: InvoiceListRow[];
   indexHref: Href;
-  newHref: Href | null;
   pagination: PaginationData | null;
-  can: Record<string, { allowed: boolean; reason: string | null }>;
 };
 
-export function InvoicesIndexContainer({ items, indexHref, newHref, pagination, can }: Props) {
+export function InvoicesIndexContainer({ items, indexHref, pagination }: Props) {
   const t = useBillingTranslation();
   return (
-    <section className="mx-auto max-w-3xl px-6 py-16">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-display font-semibold" data-testid="billing.invoices.index.title">
-          {t("invoices.title")}
-        </h1>
-      </div>
-      <InvoicesList items={items} emptyLabel={t("invoices.empty")} editLabel={t("invoices.edit")} />
+    <section className="mx-auto max-w-5xl px-6 py-16">
+      <h1 className="text-display font-semibold" data-testid="billing.invoices.index.title">
+        {t("invoices.title")}
+      </h1>
+      <InvoicesList
+        items={items}
+        emptyLabel={t("invoices.empty")}
+        caption={t("invoices.title")}
+        labels={{
+          number: t("invoices.number"),
+          customer: t("invoices.customer"),
+          status: t("invoices.status"),
+          total: t("invoices.total"),
+          issuedOn: t("invoices.issued_on"),
+        }}
+      />
       {pagination?.kind === "offset" && pagination.pageCount > 1 ? (
         <Pagination
           testId="billing.invoices.index.pagination"

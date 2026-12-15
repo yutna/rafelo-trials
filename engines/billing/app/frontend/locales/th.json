@@ -3,10 +3,15 @@
     "title": "Billing"
   },
   "invoices": {
-    "title": "[th] Invoices",
-    "empty": "[th] No invoices yet.",
-    "pagination": "[th] Pagination",
-    "previous": "[th] Previous",
-    "next": "[th] Next"
+    "title": "ใบแจ้งหนี้",
+    "empty": "ยังไม่มีใบแจ้งหนี้",
+    "number": "เลขที่ใบแจ้งหนี้",
+    "customer": "ลูกค้า",
+    "status": "สถานะ",
+    "total": "ยอดรวม",
+    "issued_on": "วันที่ออก",
+    "pagination": "การแบ่งหน้า",
+    "previous": "ก่อนหน้า",
+    "next": "ถัดไป"
   }
 }
