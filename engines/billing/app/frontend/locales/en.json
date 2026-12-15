@@ -1,5 +1,12 @@
 {
   "nav": {
     "title": "Billing"
+  },
+  "invoices": {
+    "title": "Invoices",
+    "empty": "No invoices yet.",
+    "pagination": "Pagination",
+    "previous": "Previous",
+    "next": "Next"
   }
 }
