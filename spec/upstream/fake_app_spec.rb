@@ -3,10 +3,10 @@ require Rails.root.join("engines/core/spec/fake_upstream_app")
 
 RSpec.describe FakeUpstreamApp do
   it "serves a fixture from an engine by path" do
-    status, _headers, body = described_class.call("PATH_INFO" => "/invoices/index.json")
+    status, _headers, body = described_class.call("PATH_INFO" => "/invoices/show.json")
 
     expect(status).to eq(200)
-    expect(JSON.parse(body.first).dig("data", 0, "id")).to eq("inv_1")
+    expect(JSON.parse(body.first).dig("data", "id")).to eq("inv_1")
   end
 
   it "serves a module fixture through its upstream folder" do
