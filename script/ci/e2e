@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Run the Playwright suite against a Vite build and a test server.
+#
+# The run owns a dedicated test database (TEST_ENV_NUMBER=e2e), so its cleanup
+# truncation can never touch rows of a running bin/ci or another e2e run
+# (AUD-12, TS-03). It fails before building anything when either port is in
+# use, and prints the server log when readiness fails.
+set -euo pipefail
+
+port="${E2E_PORT:-3100}"
+upstream_port="${E2E_UPSTREAM_PORT:-4100}"
+export TEST_ENV_NUMBER="${E2E_TEST_ENV_NUMBER:-e2e}"
+log="$(mktemp)"
+upstream_log="$(mktemp)"
+rails_pid=""
+upstream_pid=""
+cleanup() {
+  if [ -n "$rails_pid" ]; then kill "$rails_pid" 2>/dev/null || true; fi
+  if [ -n "$upstream_pid" ]; then kill "$upstream_pid" 2>/dev/null || true; fi
+  if [ -n "$rails_pid" ]; then
+    RAILS_ENV=test bin/rails runner 'ActiveRecord::Base.connection.execute("TRUNCATE TABLE core_sessions, core_idempotency_keys, core_exports, core_audits, core_audit_events RESTART IDENTITY CASCADE")' >/dev/null 2>&1 || true
+  fi
+  rm -f "$log" "$upstream_log"
+}
+trap cleanup EXIT
+
+require_free_port() {
+  local candidate="$1"
+  local variable="$2"
+  if (exec 3<>"/dev/tcp/127.0.0.1/${candidate}") 2>/dev/null; then
+    echo "e2e: port ${candidate} is already in use; stop the other process or set ${variable}" >&2
+    exit 1
+  fi
+}
+require_free_port "$port" E2E_PORT
+require_free_port "$upstream_port" E2E_UPSTREAM_PORT
+
+rm -f tmp/pids/e2e-server.pid tmp/pids/e2e-upstream.pid
+RAILS_ENV=test bin/rails db:prepare >/dev/null
+RAILS_ENV=test bin/vite build >/tmp/rafelo-e2e-vite-build.log 2>&1
+
+export E2E_SERVER=1
+# The smoke proves the Report-Only rollout: violation reports must stay empty.
+export CSP_REPORT_ONLY=true
+export RAFELO_TRIALS_API_BASE_URL="http://127.0.0.1:${upstream_port}/"
+export E2E_UPSTREAM_URL="http://127.0.0.1:${upstream_port}"
+bundle exec puma --pidfile tmp/pids/e2e-upstream.pid -b "tcp://127.0.0.1:${upstream_port}" script/ci/e2e_upstream.ru >"$upstream_log" 2>&1 &
+upstream_pid=$!
+
+wait_for() {
+  local url="$1"
+  local attempts="$2"
+  local label="$3"
+  local server_log="$4"
+  for _ in $(seq 1 "$attempts"); do
+    if curl -sf -o /dev/null "$url"; then return 0; fi
+    sleep 1
+  done
+  echo "e2e: ${label} did not answer at ${url}; log follows" >&2
+  cat "$server_log" >&2
+  return 1
+}
+wait_for "http://127.0.0.1:${upstream_port}/__health" 30 "the upstream server" "$upstream_log"
+
+session_cookie="$(RAILS_ENV=test bin/rails runner 'grants = JSON.parse(File.read("config/grants.json")).fetch("grants"); viewer = Struct.new(:id, :name).new(7, "Ada"); _, token = Rafelo::Core::Session.start(viewer: viewer, access_token: "access", refresh_token: "refresh", access_expires_at: 5.minutes.from_now, grants: grants); print "session_token=#{token}"')"
+export E2E_SESSION_COOKIE="$session_cookie"
+# SEC-05: the CSP smoke visits every GET page route the app exposes (index,
+# new, one show and one edit per module when present), not fixed example
+# paths, so deleting the example engines (GEN-08) shrinks the list honestly.
+# Assign first: `export VAR="$(...)"` hides the runner's exit status.
+csp_paths="$(RAILS_ENV=test bin/rails runner '
+paths = ["/en", "/en/component_catalog"]
+Rafelo::Core::Modules.each do |mod|
+  mod.engine.routes.routes.each do |route|
+    next unless route.verb == "GET"
+    action = route.defaults[:action].to_s
+    next unless %w[index show new edit].include?(action)
+    next if route.defaults[:controller].to_s.include?("export")
+    spec = route.path.spec.to_s.sub("(.:format)", "")
+    next if spec.gsub(":id", "").include?(":")
+    prefix = mod.path.to_s.sub(%r{/\z}, "")
+    if spec.include?(":id")
+      fixture = Dir[Rails.root.join("engines", mod.key.to_s, "spec", "fixtures", "upstream", "*", "*", "show.json")].first
+      id = fixture ? (JSON.parse(File.read(fixture)).dig("data", "id") rescue nil) : nil
+      id ||= "1"
+      paths << "/en#{prefix}#{spec.sub(":id", ERB::Util.url_encode(id.to_s))}"
+    elsif spec == "/"
+      paths << "/en#{prefix}/"
+    else
+      paths << "/en#{prefix}#{spec}"
+    end
+  end
+end
+puts JSON.generate(paths.uniq)
+')"
+if [ -z "$csp_paths" ]; then
+  echo "e2e: the CSP path runner returned nothing" >&2
+  exit 1
+fi
+export E2E_CSP_PATHS="$csp_paths"
+RAILS_ENV=test bin/rails server -p "$port" -P tmp/pids/e2e-server.pid >"$log" 2>&1 &
+rails_pid=$!
+
+wait_for "http://localhost:${port}/en/component_catalog" 60 "the Rails server" "$log"
+
+PLAYWRIGHT_BASE_URL="http://localhost:${port}" npx playwright test "$@"

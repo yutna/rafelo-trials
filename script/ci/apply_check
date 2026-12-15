@@ -1,0 +1,203 @@
+#!/usr/bin/env node
+// FE-06: @apply is allowed only in engines/design_system/ CSS.
+//
+// PostCSS parses the whole stylesheet, including native nesting, and its AST
+// keeps every at-rule at every depth (#2016). Comments, strings and url()
+// values are not at-rules, so `content: "@apply"` and `/* @apply */` stay
+// legal (#1161, #1199, #1200). PostCSS resolves the CSS escapes the previous
+// scanners had to decode by hand, except in an at-rule name; those names are
+// normalized before parsing so `@\61 pply` is still `@apply` (#2018).
+"use strict";
+
+const { execFileSync } = require("node:child_process");
+const { readFileSync, statSync } = require("node:fs");
+const { join, resolve } = require("node:path");
+const postcss = require("postcss");
+
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
+let root = process.cwd();
+const args = process.argv.slice(2);
+for (let index = 0; index < args.length; index += 1) {
+  if (args[index] === "--root" && index + 1 < args.length) {
+    root = args[index + 1];
+    index += 1;
+  } else {
+    fail(`apply_check: unknown argument: ${args[index]}; checked 0`);
+  }
+}
+
+root = resolve(root);
+try {
+  if (!statSync(root).isDirectory())
+    fail(`apply_check: root is not a directory: ${root}; checked 0`);
+} catch {
+  fail(`apply_check: root does not exist: ${root}; checked 0`);
+}
+
+let listing;
+try {
+  listing = execFileSync("git", ["-C", root, "ls-files", "-z", "*.css"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+} catch {
+  fail("apply_check: git ls-files failed; checked 0");
+}
+
+const files = listing.split("\0").filter(Boolean);
+if (files.length === 0) fail(`apply_check: no CSS files found under ${root}; checked 0`);
+
+// CSS Syntax 3.3 input preprocessing: CRLF, CR and FF are newlines. Every
+// replacement keeps the code-unit length, so source positions stay valid.
+function preprocess(source) {
+  return source.replace(/\r\n/g, "\n ").replace(/\r/g, "\n").replace(/\f/g, "\n");
+}
+
+// [decoded text, code units consumed] for the CSS escape at index. The input
+// is already preprocessed, so the only newline left is LF.
+function decodeEscape(source, index) {
+  const hex = /^[0-9A-Fa-f]{1,6}/.exec(source.slice(index + 1));
+  if (hex) {
+    let end = index + 1 + hex[0].length;
+    if (end < source.length && /\s/.test(source[end])) {
+      end += source[end] === "\r" && source[end + 1] === "\n" ? 2 : 1;
+    }
+    const code = parseInt(hex[0], 16);
+    const valid = code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
+    return [valid ? String.fromCodePoint(code) : "\uFFFD", end - index];
+  }
+  if (index + 1 >= source.length) return ["\uFFFD", 1];
+  const next = source[index + 1];
+  if (next === "\n" || next === "\r" || next === "\f") return ["", 2];
+  return [next, 2];
+}
+
+// PostCSS does not decode escapes in an at-rule name (`@\61 pply` is an
+// error, `@ap\70 ly` is name "ap"). Decode such a name and pad it with spaces
+// to the original width, so the parser sees `@apply` and every later position
+// is unchanged. Only a name that decodes to a plain identifier is rewritten.
+function normalizeAtNames(source) {
+  let output = source;
+  let index = 0;
+  while (index < source.length) {
+    if (source[index] !== "@") {
+      index += 1;
+      continue;
+    }
+    let cursor = index + 1;
+    let name = "";
+    let escaped = false;
+    while (cursor < source.length) {
+      const char = source[cursor];
+      if (char === "\\") {
+        escaped = true;
+        const [decoded, length] = decodeEscape(source, cursor);
+        name += decoded;
+        cursor += length;
+        continue;
+      }
+      if (/[A-Za-z0-9_-]/.test(char) || char.charCodeAt(0) > 0x7f) {
+        name += char;
+        cursor += 1;
+        continue;
+      }
+      break;
+    }
+    if (escaped && /^[A-Za-z_-][A-Za-z0-9_-]*$/.test(name)) {
+      const width = cursor - index - 1;
+      const padded = name + " ".repeat(width - name.length);
+      if (padded.length === width) {
+        output = output.slice(0, index + 1) + padded + output.slice(cursor);
+      }
+    }
+    index = cursor;
+  }
+  return output;
+}
+
+function offsetOf(source, line, column) {
+  let offset = 0;
+  for (let current = 1; current < line; current += 1) {
+    const next = source.indexOf("\n", offset);
+    if (next === -1) return -1;
+    offset = next + 1;
+  }
+  return offset + column - 1;
+}
+
+// Tailwind 4 keeps the rest of the file live after a `/*` that never closes:
+// `myurl(a/*b)` and a bare `/*` do not comment out a later `@apply` (#2017).
+// PostCSS rejects the file, so the unterminated opener is neutralized and the
+// file is parsed again; the opener is two code units, so positions stay put.
+function parseRecovering(source) {
+  let css = source;
+  const neutralized = new Set();
+  for (;;) {
+    try {
+      return { tree: postcss.parse(css) };
+    } catch (error) {
+      if (!/Unclosed comment/.test(error.message) || !error.line) return { error };
+      const offset = offsetOf(css, error.line, error.column);
+      if (offset < 0 || css.slice(offset, offset + 2) !== "/*" || neutralized.has(offset)) {
+        return { error };
+      }
+      neutralized.add(offset);
+      css = css.slice(0, offset) + "  " + css.slice(offset + 2);
+    }
+  }
+}
+
+function applyLines(source) {
+  const { tree, error } = parseRecovering(normalizeAtNames(preprocess(source)));
+  if (error) return { error };
+
+  const lines = [];
+  tree.walkAtRules((rule) => {
+    if (rule.name.toLowerCase() === "apply") lines.push(rule.source.start.line);
+  });
+  return { lines: [...new Set(lines)] };
+}
+
+let findings = 0;
+for (const path of files) {
+  if (path.startsWith("engines/design_system/")) continue;
+
+  const absolute = join(root, path);
+  try {
+    if (!statSync(absolute).isFile()) continue;
+  } catch {
+    continue;
+  }
+
+  let source;
+  try {
+    source = readFileSync(absolute, "utf8");
+  } catch (error) {
+    console.error(`${path}: unreadable: ${error.message}`);
+    findings += 1;
+    continue;
+  }
+
+  const result = applyLines(source);
+  if (result.error) {
+    console.error(
+      `${path}: apply-check-parse-error: ${result.error.reason ?? result.error.message}`,
+    );
+    findings += 1;
+    continue;
+  }
+
+  for (const line of result.lines) {
+    console.log(
+      `${path}:${line}: apply-outside-design-system: @apply is allowed only in engines/design_system/ (FE-06)`,
+    );
+    findings += 1;
+  }
+}
+
+console.error(`apply_check: checked ${files.length} CSS files; findings=${findings}`);
+process.exit(findings === 0 ? 0 : 1);
