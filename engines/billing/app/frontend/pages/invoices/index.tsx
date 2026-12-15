@@ -12,7 +12,11 @@ export default function InvoicesIndex(props: Record<string, unknown>) {
   return (
     <>
       <Head title={t("invoices.title")} />
-      <InvoicesIndexScreen {...page.data} pagination={page.pagination} can={page.can} />
+      <InvoicesIndexScreen
+        items={page.data.items}
+        indexHref={page.data.indexHref}
+        pagination={page.pagination}
+      />
     </>
   );
 }
