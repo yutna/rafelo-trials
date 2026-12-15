@@ -10,6 +10,7 @@ import { DownloadLink } from "@design_system/download_link";
 import { Icon } from "@design_system/icon";
 import { Pagination } from "@design_system/pagination";
 import { Skeleton } from "@design_system/skeleton";
+import { StatusBadge } from "@design_system/status_badge";
 import { TextField } from "@design_system/text_field";
 import { Toast } from "@design_system/toast";
 import { lazy, Suspense } from "react";
@@ -53,6 +54,23 @@ export function ComponentCatalogContainer({ downloadHref }: { downloadHref: Href
           label={t("app:catalog.name")}
           error={t("app:catalog.required")}
         />
+        <div className="flex flex-wrap items-center gap-3">
+          <StatusBadge
+            testId="catalog-status-badge-neutral"
+            tone="neutral"
+            label={t("app:catalog.neutral")}
+          />
+          <StatusBadge
+            testId="catalog-status-badge-success"
+            tone="success"
+            label={t("app:catalog.success")}
+          />
+          <StatusBadge
+            testId="catalog-status-badge-warning"
+            tone="warning"
+            label={t("app:catalog.warning")}
+          />
+        </div>
         <Toast testId="catalog-toast" tone="success">
           {t("app:catalog.saved")}
         </Toast>

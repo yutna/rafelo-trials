@@ -10,6 +10,9 @@ const EN = {
   "menu.actions": "Actions",
   "menu.edit": "Edit",
   "pagination.label": "Orders pages",
+  "status_badge.neutral": "Neutral",
+  "status_badge.success": "Success",
+  "status_badge.warning": "Warning",
   "chart.empty": "",
 } as const;
 
