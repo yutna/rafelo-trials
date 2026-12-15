@@ -15,7 +15,9 @@ export default function InvoicesIndex(props: Record<string, unknown>) {
       <InvoicesIndexScreen
         items={page.data.items}
         indexHref={page.data.indexHref}
+        newInvoiceHref={page.data.newInvoiceHref}
         pagination={page.pagination}
+        can={page.can}
       />
     </>
   );

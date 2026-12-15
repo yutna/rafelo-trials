@@ -6,6 +6,12 @@ module RafeloTrials
       def index?
         permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_READ)
       end
+
+      def new?
+        permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_CREATE)
+      end
+
+      def create? = new?
     end
   end
 end
