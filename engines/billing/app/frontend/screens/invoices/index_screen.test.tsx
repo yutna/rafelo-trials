@@ -11,7 +11,9 @@ import { InvoicesIndexScreen } from "./index_screen";
 const props = {
   items: [],
   indexHref: "/en/billing/invoices",
+  newInvoiceHref: "/en/billing/invoices/new",
   pagination: null,
+  can: { "invoice.create": { allowed: false, reason: "forbidden" } },
 };
 
 async function renderScreen(locale: "en" | "th") {
