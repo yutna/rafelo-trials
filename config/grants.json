@@ -1,5 +1,7 @@
 {
   "grants": [
+    "billing:invoice:export",
+    "billing:invoice:read",
     "drift:invoice:create",
     "drift:invoice:read",
     "example_orders:order:create",

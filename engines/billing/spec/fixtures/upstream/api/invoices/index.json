@@ -1,0 +1,807 @@
+{
+  "items": [
+    {
+      "id": "invoice-1",
+      "number": "INV-1000",
+      "status": "draft",
+      "total_minor": 100000,
+      "currency": "THB",
+      "issued_on": "2026-01-01"
+    },
+    {
+      "id": "invoice-2",
+      "number": "INV-1001",
+      "status": "issued",
+      "total_minor": 101234,
+      "currency": "THB",
+      "issued_on": "2026-01-02"
+    },
+    {
+      "id": "invoice-3",
+      "number": "INV-1002",
+      "status": "paid",
+      "total_minor": 102468,
+      "currency": "THB",
+      "issued_on": "2026-01-03"
+    },
+    {
+      "id": "invoice-4",
+      "number": "INV-1003",
+      "status": "void",
+      "total_minor": 103702,
+      "currency": "THB",
+      "issued_on": "2026-01-04"
+    },
+    {
+      "id": "invoice-5",
+      "number": "INV-1004",
+      "status": "draft",
+      "total_minor": 104936,
+      "currency": "THB",
+      "issued_on": "2026-01-05"
+    },
+    {
+      "id": "invoice-6",
+      "number": "INV-1005",
+      "status": "issued",
+      "total_minor": 106170,
+      "currency": "THB",
+      "issued_on": "2026-01-06"
+    },
+    {
+      "id": "invoice-7",
+      "number": "INV-1006",
+      "status": "paid",
+      "total_minor": 107404,
+      "currency": "THB",
+      "issued_on": "2026-01-07"
+    },
+    {
+      "id": "invoice-8",
+      "number": "INV-1007",
+      "status": "void",
+      "total_minor": 108638,
+      "currency": "THB",
+      "issued_on": "2026-01-08"
+    },
+    {
+      "id": "invoice-9",
+      "number": "INV-1008",
+      "status": "draft",
+      "total_minor": 109872,
+      "currency": "THB",
+      "issued_on": "2026-01-09"
+    },
+    {
+      "id": "invoice-10",
+      "number": "INV-1009",
+      "status": "issued",
+      "total_minor": 111106,
+      "currency": "THB",
+      "issued_on": "2026-01-10"
+    },
+    {
+      "id": "invoice-11",
+      "number": "INV-1010",
+      "status": "paid",
+      "total_minor": 112340,
+      "currency": "THB",
+      "issued_on": "2026-01-11"
+    },
+    {
+      "id": "invoice-12",
+      "number": "INV-1011",
+      "status": "void",
+      "total_minor": 113574,
+      "currency": "THB",
+      "issued_on": "2026-01-12"
+    },
+    {
+      "id": "invoice-13",
+      "number": "INV-1012",
+      "status": "draft",
+      "total_minor": 114808,
+      "currency": "THB",
+      "issued_on": "2026-01-13"
+    },
+    {
+      "id": "invoice-14",
+      "number": "INV-1013",
+      "status": "issued",
+      "total_minor": 116042,
+      "currency": "THB",
+      "issued_on": "2026-01-14"
+    },
+    {
+      "id": "invoice-15",
+      "number": "INV-1014",
+      "status": "paid",
+      "total_minor": 117276,
+      "currency": "THB",
+      "issued_on": "2026-01-15"
+    },
+    {
+      "id": "invoice-16",
+      "number": "INV-1015",
+      "status": "void",
+      "total_minor": 118510,
+      "currency": "THB",
+      "issued_on": "2026-01-16"
+    },
+    {
+      "id": "invoice-17",
+      "number": "INV-1016",
+      "status": "draft",
+      "total_minor": 119744,
+      "currency": "THB",
+      "issued_on": "2026-01-17"
+    },
+    {
+      "id": "invoice-18",
+      "number": "INV-1017",
+      "status": "issued",
+      "total_minor": 120978,
+      "currency": "THB",
+      "issued_on": "2026-01-18"
+    },
+    {
+      "id": "invoice-19",
+      "number": "INV-1018",
+      "status": "paid",
+      "total_minor": 122212,
+      "currency": "THB",
+      "issued_on": "2026-01-19"
+    },
+    {
+      "id": "invoice-20",
+      "number": "INV-1019",
+      "status": "void",
+      "total_minor": 123446,
+      "currency": "THB",
+      "issued_on": "2026-01-20"
+    },
+    {
+      "id": "invoice-21",
+      "number": "INV-1020",
+      "status": "draft",
+      "total_minor": 124680,
+      "currency": "THB",
+      "issued_on": "2026-01-21"
+    },
+    {
+      "id": "invoice-22",
+      "number": "INV-1021",
+      "status": "issued",
+      "total_minor": 125914,
+      "currency": "THB",
+      "issued_on": "2026-01-22"
+    },
+    {
+      "id": "invoice-23",
+      "number": "INV-1022",
+      "status": "paid",
+      "total_minor": 127148,
+      "currency": "THB",
+      "issued_on": "2026-01-23"
+    },
+    {
+      "id": "invoice-24",
+      "number": "INV-1023",
+      "status": "void",
+      "total_minor": 128382,
+      "currency": "THB",
+      "issued_on": "2026-01-24"
+    },
+    {
+      "id": "invoice-25",
+      "number": "INV-1024",
+      "status": "draft",
+      "total_minor": 129616,
+      "currency": "THB",
+      "issued_on": "2026-01-25"
+    },
+    {
+      "id": "invoice-26",
+      "number": "INV-1025",
+      "status": "issued",
+      "total_minor": 130850,
+      "currency": "THB",
+      "issued_on": "2026-01-26"
+    },
+    {
+      "id": "invoice-27",
+      "number": "INV-1026",
+      "status": "paid",
+      "total_minor": 132084,
+      "currency": "THB",
+      "issued_on": "2026-01-27"
+    },
+    {
+      "id": "invoice-28",
+      "number": "INV-1027",
+      "status": "void",
+      "total_minor": 133318,
+      "currency": "THB",
+      "issued_on": "2026-01-28"
+    },
+    {
+      "id": "invoice-29",
+      "number": "INV-1028",
+      "status": "draft",
+      "total_minor": 134552,
+      "currency": "THB",
+      "issued_on": "2026-01-29"
+    },
+    {
+      "id": "invoice-30",
+      "number": "INV-1029",
+      "status": "issued",
+      "total_minor": 135786,
+      "currency": "THB",
+      "issued_on": "2026-01-30"
+    },
+    {
+      "id": "invoice-31",
+      "number": "INV-1030",
+      "status": "paid",
+      "total_minor": 137020,
+      "currency": "THB",
+      "issued_on": "2026-01-31"
+    },
+    {
+      "id": "invoice-32",
+      "number": "INV-1031",
+      "status": "void",
+      "total_minor": 138254,
+      "currency": "THB",
+      "issued_on": "2026-02-01"
+    },
+    {
+      "id": "invoice-33",
+      "number": "INV-1032",
+      "status": "draft",
+      "total_minor": 139488,
+      "currency": "THB",
+      "issued_on": "2026-02-02"
+    },
+    {
+      "id": "invoice-34",
+      "number": "INV-1033",
+      "status": "issued",
+      "total_minor": 140722,
+      "currency": "THB",
+      "issued_on": "2026-02-03"
+    },
+    {
+      "id": "invoice-35",
+      "number": "INV-1034",
+      "status": "paid",
+      "total_minor": 141956,
+      "currency": "THB",
+      "issued_on": "2026-02-04"
+    },
+    {
+      "id": "invoice-36",
+      "number": "INV-1035",
+      "status": "void",
+      "total_minor": 143190,
+      "currency": "THB",
+      "issued_on": "2026-02-05"
+    },
+    {
+      "id": "invoice-37",
+      "number": "INV-1036",
+      "status": "draft",
+      "total_minor": 144424,
+      "currency": "THB",
+      "issued_on": "2026-02-06"
+    },
+    {
+      "id": "invoice-38",
+      "number": "INV-1037",
+      "status": "issued",
+      "total_minor": 145658,
+      "currency": "THB",
+      "issued_on": "2026-02-07"
+    },
+    {
+      "id": "invoice-39",
+      "number": "INV-1038",
+      "status": "paid",
+      "total_minor": 146892,
+      "currency": "THB",
+      "issued_on": "2026-02-08"
+    },
+    {
+      "id": "invoice-40",
+      "number": "INV-1039",
+      "status": "void",
+      "total_minor": 148126,
+      "currency": "THB",
+      "issued_on": "2026-02-09"
+    },
+    {
+      "id": "invoice-41",
+      "number": "INV-1040",
+      "status": "draft",
+      "total_minor": 149360,
+      "currency": "THB",
+      "issued_on": "2026-02-10"
+    },
+    {
+      "id": "invoice-42",
+      "number": "INV-1041",
+      "status": "issued",
+      "total_minor": 150594,
+      "currency": "THB",
+      "issued_on": "2026-02-11"
+    },
+    {
+      "id": "invoice-43",
+      "number": "INV-1042",
+      "status": "paid",
+      "total_minor": 151828,
+      "currency": "THB",
+      "issued_on": "2026-02-12"
+    },
+    {
+      "id": "invoice-44",
+      "number": "INV-1043",
+      "status": "void",
+      "total_minor": 153062,
+      "currency": "THB",
+      "issued_on": "2026-02-13"
+    },
+    {
+      "id": "invoice-45",
+      "number": "INV-1044",
+      "status": "draft",
+      "total_minor": 154296,
+      "currency": "THB",
+      "issued_on": "2026-02-14"
+    },
+    {
+      "id": "invoice-46",
+      "number": "INV-1045",
+      "status": "issued",
+      "total_minor": 155530,
+      "currency": "THB",
+      "issued_on": "2026-02-15"
+    },
+    {
+      "id": "invoice-47",
+      "number": "INV-1046",
+      "status": "paid",
+      "total_minor": 156764,
+      "currency": "THB",
+      "issued_on": "2026-02-16"
+    },
+    {
+      "id": "invoice-48",
+      "number": "INV-1047",
+      "status": "void",
+      "total_minor": 157998,
+      "currency": "THB",
+      "issued_on": "2026-02-17"
+    },
+    {
+      "id": "invoice-49",
+      "number": "INV-1048",
+      "status": "draft",
+      "total_minor": 159232,
+      "currency": "THB",
+      "issued_on": "2026-02-18"
+    },
+    {
+      "id": "invoice-50",
+      "number": "INV-1049",
+      "status": "issued",
+      "total_minor": 160466,
+      "currency": "THB",
+      "issued_on": "2026-02-19"
+    },
+    {
+      "id": "invoice-51",
+      "number": "INV-1050",
+      "status": "paid",
+      "total_minor": 161700,
+      "currency": "THB",
+      "issued_on": "2026-02-20"
+    },
+    {
+      "id": "invoice-52",
+      "number": "INV-1051",
+      "status": "void",
+      "total_minor": 162934,
+      "currency": "THB",
+      "issued_on": "2026-02-21"
+    },
+    {
+      "id": "invoice-53",
+      "number": "INV-1052",
+      "status": "draft",
+      "total_minor": 164168,
+      "currency": "THB",
+      "issued_on": "2026-02-22"
+    },
+    {
+      "id": "invoice-54",
+      "number": "INV-1053",
+      "status": "issued",
+      "total_minor": 165402,
+      "currency": "THB",
+      "issued_on": "2026-02-23"
+    },
+    {
+      "id": "invoice-55",
+      "number": "INV-1054",
+      "status": "paid",
+      "total_minor": 166636,
+      "currency": "THB",
+      "issued_on": "2026-02-24"
+    },
+    {
+      "id": "invoice-56",
+      "number": "INV-1055",
+      "status": "void",
+      "total_minor": 167870,
+      "currency": "THB",
+      "issued_on": "2026-02-25"
+    },
+    {
+      "id": "invoice-57",
+      "number": "INV-1056",
+      "status": "draft",
+      "total_minor": 169104,
+      "currency": "THB",
+      "issued_on": "2026-02-26"
+    },
+    {
+      "id": "invoice-58",
+      "number": "INV-1057",
+      "status": "issued",
+      "total_minor": 170338,
+      "currency": "THB",
+      "issued_on": "2026-02-27"
+    },
+    {
+      "id": "invoice-59",
+      "number": "INV-1058",
+      "status": "paid",
+      "total_minor": 171572,
+      "currency": "THB",
+      "issued_on": "2026-02-28"
+    },
+    {
+      "id": "invoice-60",
+      "number": "INV-1059",
+      "status": "void",
+      "total_minor": 172806,
+      "currency": "THB",
+      "issued_on": "2026-03-01"
+    },
+    {
+      "id": "invoice-61",
+      "number": "INV-1060",
+      "status": "draft",
+      "total_minor": 174040,
+      "currency": "THB",
+      "issued_on": "2026-03-02"
+    },
+    {
+      "id": "invoice-62",
+      "number": "INV-1061",
+      "status": "issued",
+      "total_minor": 175274,
+      "currency": "THB",
+      "issued_on": "2026-03-03"
+    },
+    {
+      "id": "invoice-63",
+      "number": "INV-1062",
+      "status": "paid",
+      "total_minor": 176508,
+      "currency": "THB",
+      "issued_on": "2026-03-04"
+    },
+    {
+      "id": "invoice-64",
+      "number": "INV-1063",
+      "status": "void",
+      "total_minor": 177742,
+      "currency": "THB",
+      "issued_on": "2026-03-05"
+    },
+    {
+      "id": "invoice-65",
+      "number": "INV-1064",
+      "status": "draft",
+      "total_minor": 178976,
+      "currency": "THB",
+      "issued_on": "2026-03-06"
+    },
+    {
+      "id": "invoice-66",
+      "number": "INV-1065",
+      "status": "issued",
+      "total_minor": 180210,
+      "currency": "THB",
+      "issued_on": "2026-03-07"
+    },
+    {
+      "id": "invoice-67",
+      "number": "INV-1066",
+      "status": "paid",
+      "total_minor": 181444,
+      "currency": "THB",
+      "issued_on": "2026-03-08"
+    },
+    {
+      "id": "invoice-68",
+      "number": "INV-1067",
+      "status": "void",
+      "total_minor": 182678,
+      "currency": "THB",
+      "issued_on": "2026-03-09"
+    },
+    {
+      "id": "invoice-69",
+      "number": "INV-1068",
+      "status": "draft",
+      "total_minor": 183912,
+      "currency": "THB",
+      "issued_on": "2026-03-10"
+    },
+    {
+      "id": "invoice-70",
+      "number": "INV-1069",
+      "status": "issued",
+      "total_minor": 185146,
+      "currency": "THB",
+      "issued_on": "2026-03-11"
+    },
+    {
+      "id": "invoice-71",
+      "number": "INV-1070",
+      "status": "paid",
+      "total_minor": 186380,
+      "currency": "THB",
+      "issued_on": "2026-03-12"
+    },
+    {
+      "id": "invoice-72",
+      "number": "INV-1071",
+      "status": "void",
+      "total_minor": 187614,
+      "currency": "THB",
+      "issued_on": "2026-03-13"
+    },
+    {
+      "id": "invoice-73",
+      "number": "INV-1072",
+      "status": "draft",
+      "total_minor": 188848,
+      "currency": "THB",
+      "issued_on": "2026-03-14"
+    },
+    {
+      "id": "invoice-74",
+      "number": "INV-1073",
+      "status": "issued",
+      "total_minor": 190082,
+      "currency": "THB",
+      "issued_on": "2026-03-15"
+    },
+    {
+      "id": "invoice-75",
+      "number": "INV-1074",
+      "status": "paid",
+      "total_minor": 191316,
+      "currency": "THB",
+      "issued_on": "2026-03-16"
+    },
+    {
+      "id": "invoice-76",
+      "number": "INV-1075",
+      "status": "void",
+      "total_minor": 192550,
+      "currency": "THB",
+      "issued_on": "2026-03-17"
+    },
+    {
+      "id": "invoice-77",
+      "number": "INV-1076",
+      "status": "draft",
+      "total_minor": 193784,
+      "currency": "THB",
+      "issued_on": "2026-03-18"
+    },
+    {
+      "id": "invoice-78",
+      "number": "INV-1077",
+      "status": "issued",
+      "total_minor": 195018,
+      "currency": "THB",
+      "issued_on": "2026-03-19"
+    },
+    {
+      "id": "invoice-79",
+      "number": "INV-1078",
+      "status": "paid",
+      "total_minor": 196252,
+      "currency": "THB",
+      "issued_on": "2026-03-20"
+    },
+    {
+      "id": "invoice-80",
+      "number": "INV-1079",
+      "status": "void",
+      "total_minor": 197486,
+      "currency": "THB",
+      "issued_on": "2026-03-21"
+    },
+    {
+      "id": "invoice-81",
+      "number": "INV-1080",
+      "status": "draft",
+      "total_minor": 198720,
+      "currency": "THB",
+      "issued_on": "2026-03-22"
+    },
+    {
+      "id": "invoice-82",
+      "number": "INV-1081",
+      "status": "issued",
+      "total_minor": 199954,
+      "currency": "THB",
+      "issued_on": "2026-03-23"
+    },
+    {
+      "id": "invoice-83",
+      "number": "INV-1082",
+      "status": "paid",
+      "total_minor": 201188,
+      "currency": "THB",
+      "issued_on": "2026-03-24"
+    },
+    {
+      "id": "invoice-84",
+      "number": "INV-1083",
+      "status": "void",
+      "total_minor": 202422,
+      "currency": "THB",
+      "issued_on": "2026-03-25"
+    },
+    {
+      "id": "invoice-85",
+      "number": "INV-1084",
+      "status": "draft",
+      "total_minor": 203656,
+      "currency": "THB",
+      "issued_on": "2026-03-26"
+    },
+    {
+      "id": "invoice-86",
+      "number": "INV-1085",
+      "status": "issued",
+      "total_minor": 204890,
+      "currency": "THB",
+      "issued_on": "2026-03-27"
+    },
+    {
+      "id": "invoice-87",
+      "number": "INV-1086",
+      "status": "paid",
+      "total_minor": 206124,
+      "currency": "THB",
+      "issued_on": "2026-03-28"
+    },
+    {
+      "id": "invoice-88",
+      "number": "INV-1087",
+      "status": "void",
+      "total_minor": 207358,
+      "currency": "THB",
+      "issued_on": "2026-03-29"
+    },
+    {
+      "id": "invoice-89",
+      "number": "INV-1088",
+      "status": "draft",
+      "total_minor": 208592,
+      "currency": "THB",
+      "issued_on": "2026-03-30"
+    },
+    {
+      "id": "invoice-90",
+      "number": "INV-1089",
+      "status": "issued",
+      "total_minor": 209826,
+      "currency": "THB",
+      "issued_on": "2026-03-31"
+    },
+    {
+      "id": "invoice-91",
+      "number": "INV-1090",
+      "status": "paid",
+      "total_minor": 211060,
+      "currency": "THB",
+      "issued_on": "2026-04-01"
+    },
+    {
+      "id": "invoice-92",
+      "number": "INV-1091",
+      "status": "void",
+      "total_minor": 212294,
+      "currency": "THB",
+      "issued_on": "2026-04-02"
+    },
+    {
+      "id": "invoice-93",
+      "number": "INV-1092",
+      "status": "draft",
+      "total_minor": 213528,
+      "currency": "THB",
+      "issued_on": "2026-04-03"
+    },
+    {
+      "id": "invoice-94",
+      "number": "INV-1093",
+      "status": "issued",
+      "total_minor": 214762,
+      "currency": "THB",
+      "issued_on": "2026-04-04"
+    },
+    {
+      "id": "invoice-95",
+      "number": "INV-1094",
+      "status": "paid",
+      "total_minor": 215996,
+      "currency": "THB",
+      "issued_on": "2026-04-05"
+    },
+    {
+      "id": "invoice-96",
+      "number": "INV-1095",
+      "status": "void",
+      "total_minor": 217230,
+      "currency": "THB",
+      "issued_on": "2026-04-06"
+    },
+    {
+      "id": "invoice-97",
+      "number": "INV-1096",
+      "status": "draft",
+      "total_minor": 218464,
+      "currency": "THB",
+      "issued_on": "2026-04-07"
+    },
+    {
+      "id": "invoice-98",
+      "number": "INV-1097",
+      "status": "issued",
+      "total_minor": 219698,
+      "currency": "THB",
+      "issued_on": "2026-04-08"
+    },
+    {
+      "id": "invoice-99",
+      "number": "INV-1098",
+      "status": "paid",
+      "total_minor": 220932,
+      "currency": "THB",
+      "issued_on": "2026-04-09"
+    },
+    {
+      "id": "invoice-100",
+      "number": "INV-1099",
+      "status": "void",
+      "total_minor": 222166,
+      "currency": "THB",
+      "issued_on": "2026-04-10"
+    }
+  ],
+  "pagination": {
+    "total": 100
+  }
+}

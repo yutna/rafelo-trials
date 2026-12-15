@@ -1,5 +1,32 @@
 {
   "nav": {
     "title": "Billing"
+  },
+  "invoices": {
+    "title": "Invoices",
+    "subtitle": "Recent invoices and their PDF export",
+    "empty": "No invoices match this filter.",
+    "filter": "Filter by status",
+    "all": "All",
+    "columns": {
+      "number": "Number",
+      "status": "Status",
+      "issued_on": "Issued on",
+      "total": "Total"
+    },
+    "statuses": {
+      "draft": "Draft",
+      "issued": "Issued",
+      "paid": "Paid",
+      "void": "Void"
+    },
+    "export": "Export PDF",
+    "exports": "Exports",
+    "download": "Download {{filename}}",
+    "export_queued": "PDF export queued.",
+    "total": "Total",
+    "pagination": "Pagination",
+    "previous": "Previous",
+    "next": "Next"
   }
 }

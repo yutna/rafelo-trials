@@ -1,5 +1,32 @@
 {
   "nav": {
-    "title": "Billing"
+    "title": "การเรียกเก็บเงิน"
+  },
+  "invoices": {
+    "title": "ใบแจ้งหนี้",
+    "subtitle": "ใบแจ้งหนี้ล่าสุดและส่งออกเป็น PDF",
+    "empty": "ไม่พบใบแจ้งหนี้ที่ตรงกับตัวกรอง",
+    "filter": "กรองตามสถานะ",
+    "all": "ทั้งหมด",
+    "columns": {
+      "number": "เลขที่",
+      "status": "สถานะ",
+      "issued_on": "วันที่ออก",
+      "total": "ยอดรวม"
+    },
+    "statuses": {
+      "draft": "ฉบับร่าง",
+      "issued": "ออกแล้ว",
+      "paid": "ชำระแล้ว",
+      "void": "ยกเลิก"
+    },
+    "export": "ส่งออก PDF",
+    "exports": "ไฟล์ส่งออก",
+    "download": "ดาวน์โหลด {{filename}}",
+    "export_queued": "เพิ่มงานส่งออก PDF แล้ว",
+    "total": "ยอดรวม",
+    "pagination": "การแบ่งหน้า",
+    "previous": "ก่อนหน้า",
+    "next": "ถัดไป"
   }
 }
