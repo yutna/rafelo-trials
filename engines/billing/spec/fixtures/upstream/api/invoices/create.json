@@ -1,0 +1,13 @@
+{
+  "data": {
+    "id": "inv_101",
+    "number": "INV-101",
+    "customer": {
+      "name": "Ada"
+    },
+    "status": "open",
+    "total_minor": 125000,
+    "currency": "THB",
+    "issued_on": "2026-12-15"
+  }
+}
