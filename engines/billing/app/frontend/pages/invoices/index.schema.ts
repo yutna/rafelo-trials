@@ -15,7 +15,8 @@ export const pageSchema = definePage({
       }),
     ),
     indexHref: hrefSchema,
+    newInvoiceHref: hrefSchema,
   }),
   query: z.object({}),
-  can: [] as const,
+  can: ["invoice.create"] as const,
 });
