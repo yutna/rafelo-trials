@@ -18,6 +18,13 @@ th:
         cancelled: "ยกเลิกแล้ว"
       total: "ยอดรวม"
       issued_on: "วันที่ออก"
+      actions: "การกระทำ"
+      delete: "ลบ"
+      delete_title: "ลบใบแจ้งหนี้ %{number} หรือไม่"
+      delete_message: "การกระทำนี้ไม่สามารถย้อนกลับได้"
+      cancel: "ยกเลิก"
+      deleted: "ลบใบแจ้งหนี้แล้ว"
+      delete_conflict: "ไม่สามารถลบใบแจ้งหนี้ได้ โปรดโหลดหน้าใหม่แล้วลองอีกครั้ง"
       validation:
         blank: "ห้ามเว้นว่าง"
         too_long: "ยาวเกินไป"

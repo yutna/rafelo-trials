@@ -18,6 +18,8 @@ export default function InvoicesIndex(props: Record<string, unknown>) {
         newInvoiceHref={page.data.newInvoiceHref}
         pagination={page.pagination}
         can={page.can}
+        meta={page.meta}
+        errors={page.errors}
       />
     </>
   );

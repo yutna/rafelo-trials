@@ -6,5 +6,6 @@ module RafeloTrials
       :id, :number, :customer_name, :customer_email, :status, :total_minor, :currency, :issued_on
     )
     InvoicesPage = Data.define(:items, :total)
+    InvoiceDeletion = Data.define(:id)
   end
 end

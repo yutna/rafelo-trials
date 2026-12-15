@@ -18,6 +18,13 @@ en:
         cancelled: "Cancelled"
       total: "Total"
       issued_on: "Issue date"
+      actions: "Actions"
+      delete: "Delete"
+      delete_title: "Delete invoice %{number}?"
+      delete_message: "This action cannot be undone."
+      cancel: "Cancel"
+      deleted: "Invoice deleted."
+      delete_conflict: "The invoice could not be deleted. Reload the page and try again."
       validation:
         blank: "can't be blank"
         too_long: "is too long"
