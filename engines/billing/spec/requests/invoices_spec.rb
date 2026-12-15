@@ -68,6 +68,7 @@ RSpec.describe "billing/invoices", type: :request do
       "id" => "inv_1",
       "number" => "INV-1",
       "customerName" => "Ada",
+      "customerEmail" => "customer.1@example.test",
       "status" => "issued",
       "total" => { "minor" => 1000, "currency" => "THB", "exponent" => 2 },
       "issuedOn" => "2026-01-01"
@@ -94,6 +95,7 @@ RSpec.describe "billing/invoices", type: :request do
           id: "inv_9",
           number: "INV-9",
           customer_name: "Grace",
+          customer_email: "grace@example.test",
           status: "paid",
           total_minor: 2500,
           currency: "THB",
@@ -110,8 +112,9 @@ RSpec.describe "billing/invoices", type: :request do
     get "/#{locale}/billing/invoices", headers: headers
 
     expect(response).to have_http_status(:ok)
-    expect(PageMatchers.page_of(response).dig("props", "data", "items", 0, "customerName"))
-      .to eq("Grace")
+    item = PageMatchers.page_of(response).dig("props", "data", "items", 0)
+    expect(item["customerName"]).to eq("Grace")
+    expect(item["customerEmail"]).to eq("grace@example.test")
   end
 
   it "offers the new invoice link only to a viewer with the invoice create grant" do

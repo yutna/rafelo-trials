@@ -5,6 +5,7 @@
     "customer": {
       "name": "Ada"
     },
+    "customer_email": "customer.101@example.test",
     "status": "open",
     "total_minor": 125000,
     "currency": "THB",
