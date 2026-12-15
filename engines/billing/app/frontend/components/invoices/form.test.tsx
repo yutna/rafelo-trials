@@ -1,8 +1,18 @@
 import "@testing-library/jest-dom/vitest";
+import en from "@billing/locales/en.json";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import i18next from "i18next";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { InvoiceFormFields } from "./form";
+
+beforeAll(async () => {
+  if (!i18next.isInitialized) {
+    await i18next.init({ lng: "en", resources: { en: { billing: en } } });
+  }
+  i18next.addResourceBundle("en", "billing", en, true, true);
+  await i18next.changeLanguage("en");
+});
 
 describe("InvoiceFormFields", () => {
   it("renders each field with its own error", () => {

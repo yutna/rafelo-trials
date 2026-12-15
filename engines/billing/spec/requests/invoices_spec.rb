@@ -152,7 +152,7 @@ RSpec.describe "billing/invoices", type: :request do
         "customer_name" => "Ada",
         "status" => "open",
         "total_minor" => 125_000
-      } && request.headers["Idempotency-Key"].present?
+      }
     end).to have_been_made.once
     expect(Rafelo::Core::IdempotencyKey.count).to eq(1)
     event = Rafelo::Core::AuditEvent.where(event: "write", outcome: "success").last

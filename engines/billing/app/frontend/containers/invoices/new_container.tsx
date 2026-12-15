@@ -1,4 +1,7 @@
-import type { InvoiceFormIssue, InvoiceFormPlain } from "@billing/forms/invoices/invoice_form.types";
+import type {
+  InvoiceFormIssue,
+  InvoiceFormPlain,
+} from "@billing/forms/invoices/invoice_form.types";
 import type { Href } from "@design_system/safe_url";
 
 import { InvoiceFormFields } from "@billing/components/invoices/form";
@@ -32,7 +35,9 @@ export function InvoicesNewContainer({ createHref, indexHref, meta, errors }: Pr
   const model = InvoiceForm.fromPlain(form.data);
   const serverErrors: Record<string, string> = { ...errors, ...form.errors };
   const clientErrors: Record<string, string> =
-    submitState.attempt > 0 ? issueMessages(model.issues(), t) : {};
+    submitState.attempt > 0 && Object.keys(serverErrors).length === 0
+      ? issueMessages(model.issues(), t)
+      : {};
   const formErrors: Record<string, string> = { ...clientErrors, ...serverErrors };
   const errorSignature = JSON.stringify(formErrors);
 

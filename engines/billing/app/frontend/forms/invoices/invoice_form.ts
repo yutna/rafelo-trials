@@ -1,8 +1,4 @@
-import type {
-  InvoiceFormIssue,
-  InvoiceFormPayload,
-  InvoiceFormPlain,
-} from "./invoice_form.types";
+import type { InvoiceFormIssue, InvoiceFormPayload, InvoiceFormPlain } from "./invoice_form.types";
 
 const STATUSES = ["open", "paid", "cancelled"] as const;
 const TOTAL = /^\d+(\.\d{1,2})?$/;

@@ -1,6 +1,8 @@
 import "@testing-library/jest-dom/vitest";
+import en from "@billing/locales/en.json";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import i18next from "i18next";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const inertia = vi.hoisted(() => ({
   post: vi.fn(),
@@ -28,6 +30,14 @@ vi.mock("@inertiajs/react", () => ({
 }));
 
 import { InvoicesNewContainer } from "./new_container";
+
+beforeAll(async () => {
+  if (!i18next.isInitialized) {
+    await i18next.init({ lng: "en", resources: { en: { billing: en } } });
+  }
+  i18next.addResourceBundle("en", "billing", en, true, true);
+  await i18next.changeLanguage("en");
+});
 
 describe("InvoicesNewContainer", () => {
   beforeEach(() => {
