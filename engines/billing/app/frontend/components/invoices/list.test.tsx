@@ -1,8 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import { I18nProvider } from "@design_system/i18n_provider";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import i18next from "i18next";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { InvoiceListRow } from "./list.types";
 
@@ -16,6 +17,7 @@ const invoice: InvoiceListRow = {
   status: "draft",
   total: { minor: 125000, currency: "THB", exponent: 2 },
   issuedOn: "2026-11-12",
+  deleteHref: "/en/billing/invoices/inv_1",
 };
 
 beforeAll(async () => {
@@ -31,6 +33,8 @@ beforeAll(async () => {
             status: "Status",
             total: "Total",
             issued_on: "Issued on",
+            actions: "Actions",
+            delete: "Delete",
             statuses: {
               draft: "Draft",
               issued: "Issued",
@@ -51,6 +55,8 @@ beforeAll(async () => {
             status: "สถานะ",
             total: "ยอดรวม",
             issued_on: "วันที่ออก",
+            actions: "การกระทำ",
+            delete: "ลบ",
             statuses: {
               draft: "ฉบับร่าง",
               issued: "ออกแล้ว",
@@ -143,5 +149,32 @@ describe("InvoicesList", () => {
     expect(screen.getByTestId("billing.invoices.index.row.inv_1.issued_on")).not.toHaveTextContent(
       "2026",
     );
+  });
+
+  it("shows the delete control only when the viewer may delete and reports the row", async () => {
+    const onDelete = vi.fn();
+    const view = render(
+      <I18nProvider locale="en" timeZone="UTC">
+        <InvoicesList
+          items={[invoice]}
+          emptyLabel="No invoices yet."
+          canDelete
+          onDelete={onDelete}
+        />
+      </I18nProvider>,
+    );
+
+    const button = screen.getByTestId("billing.invoices.index.row.inv_1.delete");
+    expect(button).toBeVisible();
+    expect(screen.getByTestId("billing.invoices.index.list")).toHaveTextContent("Actions");
+    await userEvent.click(button);
+    expect(onDelete).toHaveBeenCalledWith(invoice);
+
+    view.rerender(
+      <I18nProvider locale="en" timeZone="UTC">
+        <InvoicesList items={[invoice]} emptyLabel="No invoices yet." />
+      </I18nProvider>,
+    );
+    expect(screen.queryByTestId("billing.invoices.index.row.inv_1.delete")).not.toBeInTheDocument();
   });
 });

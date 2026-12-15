@@ -1,0 +1,15 @@
+{
+  "data": {
+    "id": "inv_1",
+    "number": "INV-1000",
+    "customer": {
+      "id": "1",
+      "name": "Ada Lovelace"
+    },
+    "customer_email": "customer.1@example.test",
+    "status": "draft",
+    "total_minor": 125000,
+    "currency": "THB",
+    "issued_on": "2026-01-01"
+  }
+}
