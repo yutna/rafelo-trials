@@ -1,0 +1,89 @@
+import { EmptyState } from "@design_system/empty_state";
+import { formatDate, formatMoney } from "@design_system/formatters";
+import { useLocale } from "@design_system/i18n_provider";
+
+import type { InvoiceListLabels, InvoiceListRow } from "./list.types";
+
+export function InvoicesList({
+  items,
+  emptyLabel,
+  caption,
+  labels,
+}: {
+  items: InvoiceListRow[];
+  emptyLabel: string;
+  caption: string;
+  labels: InvoiceListLabels;
+}) {
+  const { locale } = useLocale();
+
+  if (items.length === 0) {
+    return <EmptyState testId="billing.invoices.index.empty" title={emptyLabel} />;
+  }
+
+  return (
+    <table className="mt-4 w-full text-left text-sm" data-testid="billing.invoices.index.table">
+      <caption className="sr-only">{caption}</caption>
+      <thead>
+        <tr>
+          <th scope="col" className="border-b px-2 py-2">
+            {labels.number}
+          </th>
+          <th scope="col" className="border-b px-2 py-2">
+            {labels.customer}
+          </th>
+          <th scope="col" className="border-b px-2 py-2">
+            {labels.status}
+          </th>
+          <th scope="col" className="border-b px-2 py-2">
+            {labels.total}
+          </th>
+          <th scope="col" className="border-b px-2 py-2">
+            {labels.issuedOn}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((invoice) => (
+          <tr key={invoice.id} data-testid={`billing.invoices.index.row.${invoice.id}`}>
+            <td
+              className="border-b px-2 py-2"
+              data-testid={`billing.invoices.index.row.${invoice.id}.number`}
+            >
+              {invoice.number}
+            </td>
+            <td
+              className="border-b px-2 py-2"
+              data-testid={`billing.invoices.index.row.${invoice.id}.customer`}
+            >
+              {invoice.customerName}
+            </td>
+            <td
+              className="border-b px-2 py-2"
+              data-testid={`billing.invoices.index.row.${invoice.id}.status`}
+            >
+              {invoice.status}
+            </td>
+            <td
+              className="border-b px-2 py-2"
+              data-testid={`billing.invoices.index.row.${invoice.id}.total`}
+            >
+              {formatMoney(
+                invoice.total.minor,
+                invoice.total.currency,
+                invoice.total.exponent,
+                locale,
+              )}
+            </td>
+            <td
+              className="border-b px-2 py-2"
+              data-testid={`billing.invoices.index.row.${invoice.id}.issued-on`}
+            >
+              {formatDate(invoice.issuedOn, locale)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
