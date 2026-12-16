@@ -1,0 +1,11 @@
+en:
+  billing:
+    nav:
+      title: "Billing"
+    invoices:
+      title: "Invoices"
+      edit: "Edit Invoice"
+      empty: "No invoices yet."
+      pagination: "Pagination"
+      previous: "Previous"
+      next: "Next"
