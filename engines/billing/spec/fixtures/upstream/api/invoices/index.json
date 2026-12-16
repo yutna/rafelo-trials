@@ -1,0 +1,1207 @@
+{
+  "items": [
+    {
+      "id": "invoice-1",
+      "number": "INV-1000",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "draft",
+      "total_minor": 125000,
+      "currency": "THB",
+      "issued_on": "2026-01-01"
+    },
+    {
+      "id": "invoice-2",
+      "number": "INV-1001",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "issued",
+      "total_minor": 126375,
+      "currency": "THB",
+      "issued_on": "2026-01-02"
+    },
+    {
+      "id": "invoice-3",
+      "number": "INV-1002",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "paid",
+      "total_minor": 127750,
+      "currency": "THB",
+      "issued_on": "2026-01-03"
+    },
+    {
+      "id": "invoice-4",
+      "number": "INV-1003",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "void",
+      "total_minor": 129125,
+      "currency": "THB",
+      "issued_on": "2026-01-04"
+    },
+    {
+      "id": "invoice-5",
+      "number": "INV-1004",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "draft",
+      "total_minor": 130500,
+      "currency": "THB",
+      "issued_on": "2026-01-05"
+    },
+    {
+      "id": "invoice-6",
+      "number": "INV-1005",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "issued",
+      "total_minor": 131875,
+      "currency": "THB",
+      "issued_on": "2026-01-06"
+    },
+    {
+      "id": "invoice-7",
+      "number": "INV-1006",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "paid",
+      "total_minor": 133250,
+      "currency": "THB",
+      "issued_on": "2026-01-07"
+    },
+    {
+      "id": "invoice-8",
+      "number": "INV-1007",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "void",
+      "total_minor": 134625,
+      "currency": "THB",
+      "issued_on": "2026-01-08"
+    },
+    {
+      "id": "invoice-9",
+      "number": "INV-1008",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "draft",
+      "total_minor": 136000,
+      "currency": "THB",
+      "issued_on": "2026-01-09"
+    },
+    {
+      "id": "invoice-10",
+      "number": "INV-1009",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "issued",
+      "total_minor": 137375,
+      "currency": "THB",
+      "issued_on": "2026-01-10"
+    },
+    {
+      "id": "invoice-11",
+      "number": "INV-1010",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "paid",
+      "total_minor": 138750,
+      "currency": "THB",
+      "issued_on": "2026-01-11"
+    },
+    {
+      "id": "invoice-12",
+      "number": "INV-1011",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "void",
+      "total_minor": 140125,
+      "currency": "THB",
+      "issued_on": "2026-01-12"
+    },
+    {
+      "id": "invoice-13",
+      "number": "INV-1012",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "draft",
+      "total_minor": 141500,
+      "currency": "THB",
+      "issued_on": "2026-01-13"
+    },
+    {
+      "id": "invoice-14",
+      "number": "INV-1013",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "issued",
+      "total_minor": 142875,
+      "currency": "THB",
+      "issued_on": "2026-01-14"
+    },
+    {
+      "id": "invoice-15",
+      "number": "INV-1014",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "paid",
+      "total_minor": 144250,
+      "currency": "THB",
+      "issued_on": "2026-01-15"
+    },
+    {
+      "id": "invoice-16",
+      "number": "INV-1015",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "void",
+      "total_minor": 145625,
+      "currency": "THB",
+      "issued_on": "2026-01-16"
+    },
+    {
+      "id": "invoice-17",
+      "number": "INV-1016",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "draft",
+      "total_minor": 147000,
+      "currency": "THB",
+      "issued_on": "2026-01-17"
+    },
+    {
+      "id": "invoice-18",
+      "number": "INV-1017",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "issued",
+      "total_minor": 148375,
+      "currency": "THB",
+      "issued_on": "2026-01-18"
+    },
+    {
+      "id": "invoice-19",
+      "number": "INV-1018",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "paid",
+      "total_minor": 149750,
+      "currency": "THB",
+      "issued_on": "2026-01-19"
+    },
+    {
+      "id": "invoice-20",
+      "number": "INV-1019",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "void",
+      "total_minor": 151125,
+      "currency": "THB",
+      "issued_on": "2026-01-20"
+    },
+    {
+      "id": "invoice-21",
+      "number": "INV-1020",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "draft",
+      "total_minor": 152500,
+      "currency": "THB",
+      "issued_on": "2026-01-21"
+    },
+    {
+      "id": "invoice-22",
+      "number": "INV-1021",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "issued",
+      "total_minor": 153875,
+      "currency": "THB",
+      "issued_on": "2026-01-22"
+    },
+    {
+      "id": "invoice-23",
+      "number": "INV-1022",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "paid",
+      "total_minor": 155250,
+      "currency": "THB",
+      "issued_on": "2026-01-23"
+    },
+    {
+      "id": "invoice-24",
+      "number": "INV-1023",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "void",
+      "total_minor": 156625,
+      "currency": "THB",
+      "issued_on": "2026-01-24"
+    },
+    {
+      "id": "invoice-25",
+      "number": "INV-1024",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "draft",
+      "total_minor": 158000,
+      "currency": "THB",
+      "issued_on": "2026-01-25"
+    },
+    {
+      "id": "invoice-26",
+      "number": "INV-1025",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "issued",
+      "total_minor": 159375,
+      "currency": "THB",
+      "issued_on": "2026-01-26"
+    },
+    {
+      "id": "invoice-27",
+      "number": "INV-1026",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "paid",
+      "total_minor": 160750,
+      "currency": "THB",
+      "issued_on": "2026-01-27"
+    },
+    {
+      "id": "invoice-28",
+      "number": "INV-1027",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "void",
+      "total_minor": 162125,
+      "currency": "THB",
+      "issued_on": "2026-01-28"
+    },
+    {
+      "id": "invoice-29",
+      "number": "INV-1028",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "draft",
+      "total_minor": 163500,
+      "currency": "THB",
+      "issued_on": "2026-01-29"
+    },
+    {
+      "id": "invoice-30",
+      "number": "INV-1029",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "issued",
+      "total_minor": 164875,
+      "currency": "THB",
+      "issued_on": "2026-01-30"
+    },
+    {
+      "id": "invoice-31",
+      "number": "INV-1030",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "paid",
+      "total_minor": 166250,
+      "currency": "THB",
+      "issued_on": "2026-01-31"
+    },
+    {
+      "id": "invoice-32",
+      "number": "INV-1031",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "void",
+      "total_minor": 167625,
+      "currency": "THB",
+      "issued_on": "2026-02-01"
+    },
+    {
+      "id": "invoice-33",
+      "number": "INV-1032",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "draft",
+      "total_minor": 169000,
+      "currency": "THB",
+      "issued_on": "2026-02-02"
+    },
+    {
+      "id": "invoice-34",
+      "number": "INV-1033",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "issued",
+      "total_minor": 170375,
+      "currency": "THB",
+      "issued_on": "2026-02-03"
+    },
+    {
+      "id": "invoice-35",
+      "number": "INV-1034",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "paid",
+      "total_minor": 171750,
+      "currency": "THB",
+      "issued_on": "2026-02-04"
+    },
+    {
+      "id": "invoice-36",
+      "number": "INV-1035",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "void",
+      "total_minor": 173125,
+      "currency": "THB",
+      "issued_on": "2026-02-05"
+    },
+    {
+      "id": "invoice-37",
+      "number": "INV-1036",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "draft",
+      "total_minor": 174500,
+      "currency": "THB",
+      "issued_on": "2026-02-06"
+    },
+    {
+      "id": "invoice-38",
+      "number": "INV-1037",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "issued",
+      "total_minor": 175875,
+      "currency": "THB",
+      "issued_on": "2026-02-07"
+    },
+    {
+      "id": "invoice-39",
+      "number": "INV-1038",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "paid",
+      "total_minor": 177250,
+      "currency": "THB",
+      "issued_on": "2026-02-08"
+    },
+    {
+      "id": "invoice-40",
+      "number": "INV-1039",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "void",
+      "total_minor": 178625,
+      "currency": "THB",
+      "issued_on": "2026-02-09"
+    },
+    {
+      "id": "invoice-41",
+      "number": "INV-1040",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "draft",
+      "total_minor": 180000,
+      "currency": "THB",
+      "issued_on": "2026-02-10"
+    },
+    {
+      "id": "invoice-42",
+      "number": "INV-1041",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "issued",
+      "total_minor": 181375,
+      "currency": "THB",
+      "issued_on": "2026-02-11"
+    },
+    {
+      "id": "invoice-43",
+      "number": "INV-1042",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "paid",
+      "total_minor": 182750,
+      "currency": "THB",
+      "issued_on": "2026-02-12"
+    },
+    {
+      "id": "invoice-44",
+      "number": "INV-1043",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "void",
+      "total_minor": 184125,
+      "currency": "THB",
+      "issued_on": "2026-02-13"
+    },
+    {
+      "id": "invoice-45",
+      "number": "INV-1044",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "draft",
+      "total_minor": 185500,
+      "currency": "THB",
+      "issued_on": "2026-02-14"
+    },
+    {
+      "id": "invoice-46",
+      "number": "INV-1045",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "issued",
+      "total_minor": 186875,
+      "currency": "THB",
+      "issued_on": "2026-02-15"
+    },
+    {
+      "id": "invoice-47",
+      "number": "INV-1046",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "paid",
+      "total_minor": 188250,
+      "currency": "THB",
+      "issued_on": "2026-02-16"
+    },
+    {
+      "id": "invoice-48",
+      "number": "INV-1047",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "void",
+      "total_minor": 189625,
+      "currency": "THB",
+      "issued_on": "2026-02-17"
+    },
+    {
+      "id": "invoice-49",
+      "number": "INV-1048",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "draft",
+      "total_minor": 191000,
+      "currency": "THB",
+      "issued_on": "2026-02-18"
+    },
+    {
+      "id": "invoice-50",
+      "number": "INV-1049",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "issued",
+      "total_minor": 192375,
+      "currency": "THB",
+      "issued_on": "2026-02-19"
+    },
+    {
+      "id": "invoice-51",
+      "number": "INV-1050",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "paid",
+      "total_minor": 193750,
+      "currency": "THB",
+      "issued_on": "2026-02-20"
+    },
+    {
+      "id": "invoice-52",
+      "number": "INV-1051",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "void",
+      "total_minor": 195125,
+      "currency": "THB",
+      "issued_on": "2026-02-21"
+    },
+    {
+      "id": "invoice-53",
+      "number": "INV-1052",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "draft",
+      "total_minor": 196500,
+      "currency": "THB",
+      "issued_on": "2026-02-22"
+    },
+    {
+      "id": "invoice-54",
+      "number": "INV-1053",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "issued",
+      "total_minor": 197875,
+      "currency": "THB",
+      "issued_on": "2026-02-23"
+    },
+    {
+      "id": "invoice-55",
+      "number": "INV-1054",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "paid",
+      "total_minor": 199250,
+      "currency": "THB",
+      "issued_on": "2026-02-24"
+    },
+    {
+      "id": "invoice-56",
+      "number": "INV-1055",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "void",
+      "total_minor": 200625,
+      "currency": "THB",
+      "issued_on": "2026-02-25"
+    },
+    {
+      "id": "invoice-57",
+      "number": "INV-1056",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "draft",
+      "total_minor": 202000,
+      "currency": "THB",
+      "issued_on": "2026-02-26"
+    },
+    {
+      "id": "invoice-58",
+      "number": "INV-1057",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "issued",
+      "total_minor": 203375,
+      "currency": "THB",
+      "issued_on": "2026-02-27"
+    },
+    {
+      "id": "invoice-59",
+      "number": "INV-1058",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "paid",
+      "total_minor": 204750,
+      "currency": "THB",
+      "issued_on": "2026-02-28"
+    },
+    {
+      "id": "invoice-60",
+      "number": "INV-1059",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "void",
+      "total_minor": 206125,
+      "currency": "THB",
+      "issued_on": "2026-03-01"
+    },
+    {
+      "id": "invoice-61",
+      "number": "INV-1060",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "draft",
+      "total_minor": 207500,
+      "currency": "THB",
+      "issued_on": "2026-03-02"
+    },
+    {
+      "id": "invoice-62",
+      "number": "INV-1061",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "issued",
+      "total_minor": 208875,
+      "currency": "THB",
+      "issued_on": "2026-03-03"
+    },
+    {
+      "id": "invoice-63",
+      "number": "INV-1062",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "paid",
+      "total_minor": 210250,
+      "currency": "THB",
+      "issued_on": "2026-03-04"
+    },
+    {
+      "id": "invoice-64",
+      "number": "INV-1063",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "void",
+      "total_minor": 211625,
+      "currency": "THB",
+      "issued_on": "2026-03-05"
+    },
+    {
+      "id": "invoice-65",
+      "number": "INV-1064",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "draft",
+      "total_minor": 213000,
+      "currency": "THB",
+      "issued_on": "2026-03-06"
+    },
+    {
+      "id": "invoice-66",
+      "number": "INV-1065",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "issued",
+      "total_minor": 214375,
+      "currency": "THB",
+      "issued_on": "2026-03-07"
+    },
+    {
+      "id": "invoice-67",
+      "number": "INV-1066",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "paid",
+      "total_minor": 215750,
+      "currency": "THB",
+      "issued_on": "2026-03-08"
+    },
+    {
+      "id": "invoice-68",
+      "number": "INV-1067",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "void",
+      "total_minor": 217125,
+      "currency": "THB",
+      "issued_on": "2026-03-09"
+    },
+    {
+      "id": "invoice-69",
+      "number": "INV-1068",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "draft",
+      "total_minor": 218500,
+      "currency": "THB",
+      "issued_on": "2026-03-10"
+    },
+    {
+      "id": "invoice-70",
+      "number": "INV-1069",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "issued",
+      "total_minor": 219875,
+      "currency": "THB",
+      "issued_on": "2026-03-11"
+    },
+    {
+      "id": "invoice-71",
+      "number": "INV-1070",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "paid",
+      "total_minor": 221250,
+      "currency": "THB",
+      "issued_on": "2026-03-12"
+    },
+    {
+      "id": "invoice-72",
+      "number": "INV-1071",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "void",
+      "total_minor": 222625,
+      "currency": "THB",
+      "issued_on": "2026-03-13"
+    },
+    {
+      "id": "invoice-73",
+      "number": "INV-1072",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "draft",
+      "total_minor": 224000,
+      "currency": "THB",
+      "issued_on": "2026-03-14"
+    },
+    {
+      "id": "invoice-74",
+      "number": "INV-1073",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "issued",
+      "total_minor": 225375,
+      "currency": "THB",
+      "issued_on": "2026-03-15"
+    },
+    {
+      "id": "invoice-75",
+      "number": "INV-1074",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "paid",
+      "total_minor": 226750,
+      "currency": "THB",
+      "issued_on": "2026-03-16"
+    },
+    {
+      "id": "invoice-76",
+      "number": "INV-1075",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "void",
+      "total_minor": 228125,
+      "currency": "THB",
+      "issued_on": "2026-03-17"
+    },
+    {
+      "id": "invoice-77",
+      "number": "INV-1076",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "draft",
+      "total_minor": 229500,
+      "currency": "THB",
+      "issued_on": "2026-03-18"
+    },
+    {
+      "id": "invoice-78",
+      "number": "INV-1077",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "issued",
+      "total_minor": 230875,
+      "currency": "THB",
+      "issued_on": "2026-03-19"
+    },
+    {
+      "id": "invoice-79",
+      "number": "INV-1078",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "paid",
+      "total_minor": 232250,
+      "currency": "THB",
+      "issued_on": "2026-03-20"
+    },
+    {
+      "id": "invoice-80",
+      "number": "INV-1079",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "void",
+      "total_minor": 233625,
+      "currency": "THB",
+      "issued_on": "2026-03-21"
+    },
+    {
+      "id": "invoice-81",
+      "number": "INV-1080",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "draft",
+      "total_minor": 235000,
+      "currency": "THB",
+      "issued_on": "2026-03-22"
+    },
+    {
+      "id": "invoice-82",
+      "number": "INV-1081",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "issued",
+      "total_minor": 236375,
+      "currency": "THB",
+      "issued_on": "2026-03-23"
+    },
+    {
+      "id": "invoice-83",
+      "number": "INV-1082",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "paid",
+      "total_minor": 237750,
+      "currency": "THB",
+      "issued_on": "2026-03-24"
+    },
+    {
+      "id": "invoice-84",
+      "number": "INV-1083",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "void",
+      "total_minor": 239125,
+      "currency": "THB",
+      "issued_on": "2026-03-25"
+    },
+    {
+      "id": "invoice-85",
+      "number": "INV-1084",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "draft",
+      "total_minor": 240500,
+      "currency": "THB",
+      "issued_on": "2026-03-26"
+    },
+    {
+      "id": "invoice-86",
+      "number": "INV-1085",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "issued",
+      "total_minor": 241875,
+      "currency": "THB",
+      "issued_on": "2026-03-27"
+    },
+    {
+      "id": "invoice-87",
+      "number": "INV-1086",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "paid",
+      "total_minor": 243250,
+      "currency": "THB",
+      "issued_on": "2026-03-28"
+    },
+    {
+      "id": "invoice-88",
+      "number": "INV-1087",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "void",
+      "total_minor": 244625,
+      "currency": "THB",
+      "issued_on": "2026-03-29"
+    },
+    {
+      "id": "invoice-89",
+      "number": "INV-1088",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "draft",
+      "total_minor": 246000,
+      "currency": "THB",
+      "issued_on": "2026-03-30"
+    },
+    {
+      "id": "invoice-90",
+      "number": "INV-1089",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "issued",
+      "total_minor": 247375,
+      "currency": "THB",
+      "issued_on": "2026-03-31"
+    },
+    {
+      "id": "invoice-91",
+      "number": "INV-1090",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "paid",
+      "total_minor": 248750,
+      "currency": "THB",
+      "issued_on": "2026-04-01"
+    },
+    {
+      "id": "invoice-92",
+      "number": "INV-1091",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "void",
+      "total_minor": 250125,
+      "currency": "THB",
+      "issued_on": "2026-04-02"
+    },
+    {
+      "id": "invoice-93",
+      "number": "INV-1092",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "draft",
+      "total_minor": 251500,
+      "currency": "THB",
+      "issued_on": "2026-04-03"
+    },
+    {
+      "id": "invoice-94",
+      "number": "INV-1093",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "issued",
+      "total_minor": 252875,
+      "currency": "THB",
+      "issued_on": "2026-04-04"
+    },
+    {
+      "id": "invoice-95",
+      "number": "INV-1094",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "paid",
+      "total_minor": 254250,
+      "currency": "THB",
+      "issued_on": "2026-04-05"
+    },
+    {
+      "id": "invoice-96",
+      "number": "INV-1095",
+      "customer": {
+        "id": "1",
+        "name": "Acme Co."
+      },
+      "status": "void",
+      "total_minor": 255625,
+      "currency": "THB",
+      "issued_on": "2026-04-06"
+    },
+    {
+      "id": "invoice-97",
+      "number": "INV-1096",
+      "customer": {
+        "id": "2",
+        "name": "Globex"
+      },
+      "status": "draft",
+      "total_minor": 257000,
+      "currency": "THB",
+      "issued_on": "2026-04-07"
+    },
+    {
+      "id": "invoice-98",
+      "number": "INV-1097",
+      "customer": {
+        "id": "3",
+        "name": "Initech"
+      },
+      "status": "issued",
+      "total_minor": 258375,
+      "currency": "THB",
+      "issued_on": "2026-04-08"
+    },
+    {
+      "id": "invoice-99",
+      "number": "INV-1098",
+      "customer": {
+        "id": "4",
+        "name": "Umbrella"
+      },
+      "status": "paid",
+      "total_minor": 259750,
+      "currency": "THB",
+      "issued_on": "2026-04-09"
+    },
+    {
+      "id": "invoice-100",
+      "number": "INV-1099",
+      "customer": {
+        "id": "5",
+        "name": "Soylent"
+      },
+      "status": "void",
+      "total_minor": 261125,
+      "currency": "THB",
+      "issued_on": "2026-04-10"
+    }
+  ],
+  "pagination": {
+    "total": 125
+  }
+}
