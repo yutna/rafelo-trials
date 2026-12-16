@@ -32,6 +32,7 @@ const invoice = {
 const emptyProps = {
   items: [],
   indexHref: "/en/billing/invoices",
+  newInvoiceHref: "/en/billing/invoices/new",
   pagination: null,
   can: {},
   meta: { formToken: "token-1" },
@@ -43,6 +44,7 @@ function screenElement(allowed: boolean) {
       <InvoicesIndexScreen
         items={[invoice]}
         indexHref="/en/billing/invoices"
+        newInvoiceHref="/en/billing/invoices/new"
         pagination={null}
         can={{ "invoice.delete": { allowed, reason: allowed ? null : "forbidden" } }}
         meta={{ formToken: "token-1" }}

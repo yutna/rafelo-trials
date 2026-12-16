@@ -18,6 +18,8 @@ const labels = {
     issued: "Issued",
     paid: "Paid",
     void: "Void",
+    open: "Open",
+    cancelled: "Cancelled",
   },
 };
 
@@ -69,6 +71,18 @@ describe("InvoicesList", () => {
     expect(email).toHaveTextContent("ada@example.test");
     expect(email).toHaveClass("text-muted-foreground");
     expect(email.closest("a")).toBeNull();
+  });
+
+  it("renders a created invoice whose status is open", () => {
+    render(
+      <InvoicesList
+        items={[{ ...invoice, id: "inv-2", number: "INV-1125", status: "open" }]}
+        emptyLabel="No invoices yet."
+        labels={labels}
+      />,
+    );
+
+    expect(screen.getByTestId("billing.invoices.index.row.inv-2.status")).toHaveTextContent("Open");
   });
 
   it("renders the translated empty state", () => {
