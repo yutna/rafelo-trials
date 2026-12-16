@@ -4,17 +4,31 @@
   },
   "invoices": {
     "title": "Invoices",
+    "new": "New invoice",
     "empty": "No invoices yet.",
     "number": "Number",
     "customer": "Customer",
+    "customer_name": "Customer name",
     "status": "Status",
     "total": "Total",
+    "total_with_currency": "Total ({{currency}})",
     "issued_on": "Issue date",
+    "save": "Save",
+    "back": "Back to invoices",
+    "created": "Invoice {{number}} created.",
+    "conflict": "The invoice changed since you opened it.",
+    "errors": {
+      "blank": "can't be blank",
+      "too_long": "is too long",
+      "invalid": "is not valid"
+    },
     "statuses": {
       "draft": "Draft",
       "issued": "Issued",
       "paid": "Paid",
-      "void": "Void"
+      "void": "Void",
+      "open": "Open",
+      "cancelled": "Cancelled"
     },
     "pagination": "Pagination",
     "previous": "Previous",

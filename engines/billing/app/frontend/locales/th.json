@@ -4,17 +4,31 @@
   },
   "invoices": {
     "title": "ใบแจ้งหนี้",
+    "new": "สร้างใบแจ้งหนี้",
     "empty": "ยังไม่มีใบแจ้งหนี้",
     "number": "เลขที่",
     "customer": "ลูกค้า",
+    "customer_name": "ชื่อลูกค้า",
     "status": "สถานะ",
     "total": "ยอดรวม",
+    "total_with_currency": "ยอดรวม ({{currency}})",
     "issued_on": "วันที่ออก",
+    "save": "บันทึก",
+    "back": "กลับไปยังใบแจ้งหนี้",
+    "created": "สร้างใบแจ้งหนี้ {{number}} แล้ว",
+    "conflict": "ใบแจ้งหนี้ถูกแก้ไขหลังคุณเปิดหน้านี้",
+    "errors": {
+      "blank": "ห้ามเว้นว่าง",
+      "too_long": "ยาวเกินไป",
+      "invalid": "ไม่ถูกต้อง"
+    },
     "statuses": {
       "draft": "ร่าง",
       "issued": "ออกแล้ว",
       "paid": "ชำระแล้ว",
-      "void": "โมฆะ"
+      "void": "โมฆะ",
+      "open": "เปิด",
+      "cancelled": "ยกเลิก"
     },
     "pagination": "การแบ่งหน้า",
     "previous": "ก่อนหน้า",

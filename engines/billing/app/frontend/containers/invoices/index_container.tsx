@@ -5,6 +5,7 @@ import { InvoicesList } from "@billing/components/invoices/list";
 import { useBillingTranslation } from "@billing/i18n";
 import { useUiState } from "@core/lib/use_ui_state";
 import { ConfirmDialog } from "@design_system/confirm_dialog";
+import { Link } from "@design_system/link";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
 
@@ -28,12 +29,20 @@ type PaginationData =
 type Props = {
   items: InvoiceListRow[];
   indexHref: Href;
+  newInvoiceHref: Href;
   pagination: PaginationData | null;
   can: Record<string, Capability>;
   meta: { formToken: string };
 };
 
-export function InvoicesIndexContainer({ items, indexHref, pagination, can, meta }: Props) {
+export function InvoicesIndexContainer({
+  items,
+  indexHref,
+  newInvoiceHref,
+  pagination,
+  can,
+  meta,
+}: Props) {
   const t = useBillingTranslation();
   const [deleteState, setDeleteState] = useUiState({ pendingId: "" });
   const canDelete = can["invoice.delete"]?.allowed ?? false;
@@ -55,6 +64,15 @@ export function InvoicesIndexContainer({ items, indexHref, pagination, can, meta
         <h1 className="text-display font-semibold" data-testid="billing.invoices.index.title">
           {t("invoices.title")}
         </h1>
+        {can["invoice.create"]?.allowed ? (
+          <Link
+            testId="billing.invoices.index.new.link"
+            href={newInvoiceHref}
+            className="rounded-card bg-primary px-4 py-2 text-white"
+          >
+            <span data-testid="billing.invoices.index.new">{t("invoices.new")}</span>
+          </Link>
+        ) : null}
       </div>
       <InvoicesList
         items={items}
@@ -74,6 +92,8 @@ export function InvoicesIndexContainer({ items, indexHref, pagination, can, meta
             issued: t("invoices.statuses.issued"),
             paid: t("invoices.statuses.paid"),
             void: t("invoices.statuses.void"),
+            open: t("invoices.statuses.open"),
+            cancelled: t("invoices.statuses.cancelled"),
           },
         }}
       />

@@ -3,4 +3,5 @@
 export const Permissions = {
   INVOICE_DELETE: "billing:invoice:delete",
   INVOICE_READ: "billing:invoice:read",
+  INVOICE_CREATE: "billing:invoice:create",
 } as const;
