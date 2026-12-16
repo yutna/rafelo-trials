@@ -1,3 +1,4 @@
+import { Button } from "@design_system/button";
 import { EmptyState } from "@design_system/empty_state";
 import { formatDate, formatMoney } from "@design_system/formatters";
 import { useLocale } from "@design_system/i18n_provider";
@@ -10,6 +11,7 @@ type ColumnLabels = {
   status: string;
   total: string;
   issuedOn: string;
+  actions: string;
 };
 
 export function InvoicesList({
@@ -17,17 +19,25 @@ export function InvoicesList({
   emptyLabel,
   columns,
   statusLabels,
+  deleteLabel,
+  onDelete,
+  pendingId = null,
 }: {
   items: InvoiceListRow[];
   emptyLabel: string;
   columns: ColumnLabels;
   statusLabels: Record<InvoiceStatus, string>;
+  deleteLabel: string;
+  onDelete: (id: string) => void;
+  pendingId?: string | null;
 }) {
   const { locale, timeZone } = useLocale();
 
   if (items.length === 0) {
     return <EmptyState testId="billing.invoices.index.empty" title={emptyLabel} />;
   }
+
+  const hasActions = items.some((invoice) => invoice.deleteHref !== null);
 
   return (
     <table className="mt-6 w-full text-left" data-testid="billing.invoices.index.list">
@@ -38,6 +48,7 @@ export function InvoicesList({
           <th scope="col">{columns.status}</th>
           <th scope="col">{columns.total}</th>
           <th scope="col">{columns.issuedOn}</th>
+          {hasActions ? <th scope="col">{columns.actions}</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -71,6 +82,20 @@ export function InvoicesList({
             <td data-testid={`billing.invoices.index.row.${invoice.id}.issued-on`}>
               {formatDate(invoice.issuedOn, locale, timeZone)}
             </td>
+            {hasActions ? (
+              <td>
+                {invoice.deleteHref ? (
+                  <Button
+                    testId={`billing.invoices.index.row.${invoice.id}.delete`}
+                    variant="ghost"
+                    isDisabled={pendingId === invoice.id}
+                    onPress={() => onDelete(invoice.id)}
+                  >
+                    {deleteLabel}
+                  </Button>
+                ) : null}
+              </td>
+            ) : null}
           </tr>
         ))}
       </tbody>

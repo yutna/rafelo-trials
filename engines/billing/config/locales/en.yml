@@ -4,6 +4,12 @@ en:
       title: "Billing"
     invoices:
       title: "Invoices"
+      actions: "Actions"
+      delete: "Delete"
+      confirm_delete_title: "Delete this invoice?"
+      confirm_delete_message: "This cannot be undone."
+      cancel: "Cancel"
+      deleted: "Invoice deleted."
       empty: "No invoices yet."
       pagination: "Pagination"
       previous: "Previous"
