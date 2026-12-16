@@ -3,6 +3,7 @@
 module RafeloTrials::Billing
   class InvoicesController < Rafelo::Core::BaseController
     layout "application"
+    throttle to: 30, within: 1.minute, only: %i[destroy], name: "billing/write"
 
     def index
       authorize :invoice, :index?, policy_class: RafeloTrials::Billing::InvoicePolicy
@@ -11,6 +12,39 @@ module RafeloTrials::Billing
       render_page "billing/invoices/index", props: RafeloTrials::Billing::InvoicesIndexProps.new(
         context: page_context, page: page, query: query
       )
+    end
+
+    def destroy
+      authorize :invoice, :destroy?, policy_class: RafeloTrials::Billing::InvoicePolicy
+      id = params[:id].to_s
+      back = page_context.urls.route(:billing, :invoices)
+      Rafelo::Core::IdempotencyClaim.call(
+        self,
+        token: params[:token],
+        payload: { id: id },
+        back: back,
+        session_id: Rafelo::Core::Current.session&.id,
+        viewer_id: Rafelo::Core::Current.viewer&.id
+      ) do |idempotency_key|
+        gateway(RafeloTrials::Billing::InvoicesGateway).delete(
+          id: id, idempotency_key: idempotency_key
+        )
+        request.env["rafelo.audit.upstream_id"] = id
+        redirect_after_write(back, notice: t("billing.invoices.deleted"))
+      end
+    rescue Rafelo::Core::ValidationFailed => error
+      redirect_after_write(back, errors: { "base" => delete_error_message(error) })
+    rescue Rafelo::Core::ApplicationError => error
+      raise unless error.code == "resource.conflict"
+
+      redirect_after_write(back, errors: { "base" => I18n.t("core.errors.fields.conflict") })
+    end
+
+    private
+
+    def delete_error_message(error)
+      code = error.field_codes.values.first || :invalid
+      I18n.t("core.errors.fields.#{code}", default: I18n.t("core.errors.fields.invalid"))
     end
   end
 end

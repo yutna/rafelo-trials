@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
 import type { InvoiceListRow } from "./list.types";
 
@@ -12,6 +13,7 @@ const columns = {
   status: "Status",
   total: "Total",
   issuedOn: "Issue date",
+  actions: "Actions",
 };
 
 const statusLabels = {
@@ -29,6 +31,7 @@ const invoice: InvoiceListRow = {
   status: "draft",
   total: { minor: 125000, currency: "THB", exponent: 2 },
   issuedOn: "2026-11-12",
+  deleteHref: null,
 };
 
 describe("InvoicesList", () => {
@@ -39,6 +42,8 @@ describe("InvoicesList", () => {
         emptyLabel="No invoices yet."
         columns={columns}
         statusLabels={statusLabels}
+        deleteLabel="Delete"
+        onDelete={() => undefined}
       />,
     );
 
@@ -66,6 +71,29 @@ describe("InvoicesList", () => {
     );
   });
 
+  it("renders a delete control only for a row with a delete URL", async () => {
+    const onDelete = vi.fn();
+    render(
+      <InvoicesList
+        items={[
+          { ...invoice, id: "inv-1", deleteHref: "/en/billing/invoices/inv-1" },
+          { ...invoice, id: "inv-2", deleteHref: null },
+        ]}
+        emptyLabel="No invoices yet."
+        columns={columns}
+        statusLabels={statusLabels}
+        deleteLabel="Delete"
+        onDelete={onDelete}
+      />,
+    );
+
+    expect(screen.getByTestId("billing.invoices.index.row.inv-1.delete")).toBeVisible();
+    expect(screen.queryByTestId("billing.invoices.index.row.inv-2.delete")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId("billing.invoices.index.row.inv-1.delete"));
+    expect(onDelete).toHaveBeenCalledWith("inv-1");
+  });
+
   it("renders the empty state with the translated label", () => {
     render(
       <InvoicesList
@@ -73,6 +101,8 @@ describe("InvoicesList", () => {
         emptyLabel="No invoices yet."
         columns={columns}
         statusLabels={statusLabels}
+        deleteLabel="Delete"
+        onDelete={() => undefined}
       />,
     );
 

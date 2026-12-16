@@ -3,6 +3,8 @@ import type { Href } from "@design_system/safe_url";
 
 import { InvoicesList } from "@billing/components/invoices/list";
 import { useBillingTranslation } from "@billing/i18n";
+import { useUiState } from "@core/lib/use_ui_state";
+import { ConfirmDialog } from "@design_system/confirm_dialog";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
 
@@ -26,10 +28,24 @@ type Props = {
   indexHref: Href;
   pagination: PaginationData | null;
   can: Record<string, { allowed: boolean; reason: string | null }>;
+  meta: { formToken: string };
 };
 
-export function InvoicesIndexContainer({ items, indexHref, pagination }: Props) {
+export function InvoicesIndexContainer({ items, indexHref, pagination, can, meta }: Props) {
   const t = useBillingTranslation();
+  const [deleteDialog, setDeleteDialog] = useUiState({
+    targetId: null as string | null,
+    pendingId: null as string | null,
+  });
+  const canDelete = can["invoice.delete"]?.allowed ?? false;
+  const target = deleteDialog.targetId
+    ? items.find((item) => item.id === deleteDialog.targetId)
+    : undefined;
+  const targetDeleteHref = target?.deleteHref ?? null;
+  const listItems = items.map((item) => ({
+    ...item,
+    deleteHref: canDelete ? item.deleteHref : null,
+  }));
   const statusLabels: Record<InvoiceStatus, string> = {
     draft: t("invoices.statuses.draft"),
     issued: t("invoices.statuses.issued"),
@@ -42,6 +58,7 @@ export function InvoicesIndexContainer({ items, indexHref, pagination }: Props) 
     status: t("invoices.status"),
     total: t("invoices.total"),
     issuedOn: t("invoices.issued_on"),
+    actions: t("invoices.actions"),
   };
 
   return (
@@ -50,11 +67,34 @@ export function InvoicesIndexContainer({ items, indexHref, pagination }: Props) 
         {t("invoices.title")}
       </h1>
       <InvoicesList
-        items={items}
+        items={listItems}
         emptyLabel={t("invoices.empty")}
         columns={columns}
         statusLabels={statusLabels}
+        deleteLabel={t("invoices.delete")}
+        pendingId={deleteDialog.pendingId}
+        onDelete={(id) => setDeleteDialog({ targetId: id })}
       />
+      {target && targetDeleteHref ? (
+        <ConfirmDialog
+          testId="billing.invoices.index.confirm"
+          title={t("invoices.confirm_delete_title")}
+          message={t("invoices.confirm_delete_message")}
+          confirmLabel={t("invoices.delete")}
+          cancelLabel={t("invoices.cancel")}
+          open
+          destructive
+          onCancel={() => setDeleteDialog({ targetId: null })}
+          onConfirm={() => {
+            setDeleteDialog({ targetId: null, pendingId: target.id });
+            router.delete(targetDeleteHref, {
+              data: { token: meta.formToken },
+              preserveScroll: true,
+              onFinish: () => setDeleteDialog({ pendingId: null }),
+            });
+          }}
+        />
+      ) : null}
       {pagination?.kind === "offset" && pagination.pageCount > 1 ? (
         <Pagination
           testId="billing.invoices.index.pagination"

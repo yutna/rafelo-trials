@@ -4,6 +4,12 @@ th:
       title: "การเรียกเก็บเงิน"
     invoices:
       title: "ใบแจ้งหนี้"
+      actions: "การกระทำ"
+      delete: "ลบ"
+      confirm_delete_title: "ลบใบแจ้งหนี้นี้หรือไม่"
+      confirm_delete_message: "การกระทำนี้ไม่สามารถย้อนกลับได้"
+      cancel: "ยกเลิก"
+      deleted: "ลบใบแจ้งหนี้แล้ว"
       empty: "ยังไม่มีใบแจ้งหนี้"
       pagination: "การแบ่งหน้า"
       previous: "ก่อนหน้า"
