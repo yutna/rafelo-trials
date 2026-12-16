@@ -47,7 +47,15 @@ export function InvoicesList({
               {invoice.number}
             </td>
             <td data-testid={`billing.invoices.index.row.${invoice.id}.customer`}>
-              {invoice.customerName}
+              <div className="flex flex-col">
+                <span>{invoice.customerName}</span>
+                <span
+                  data-testid={`billing.invoices.index.row.${invoice.id}.customer_email`}
+                  className="text-sm text-muted-foreground"
+                >
+                  {invoice.customerEmail}
+                </span>
+              </div>
             </td>
             <td data-testid={`billing.invoices.index.row.${invoice.id}.status`}>
               {statusLabels[invoice.status]}
