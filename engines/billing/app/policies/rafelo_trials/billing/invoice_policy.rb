@@ -2,22 +2,6 @@
 
 module RafeloTrials::Billing
   class InvoicePolicy < Rafelo::Core::BasePolicy
-    def index?
-      permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_READ)
-    end
-
-    def show? = index?
-
-    def new?
-      index?
-    end
-
-    def create? = new?
-
-    def edit?
-      index?
-    end
-
-    def update? = edit?
+    def index? = permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_READ)
   end
 end

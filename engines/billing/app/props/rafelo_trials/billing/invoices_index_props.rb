@@ -2,37 +2,41 @@
 
 module RafeloTrials::Billing
   class InvoicesIndexProps < Rafelo::Core::PageProps
-      def initialize(context:, items:, total:, query:)
+    def initialize(context:, page:, query:)
       super(context: context)
-      @items = Array(items).map do |row|
-        {
-          "id" => row.id.to_s,
-          "label" => row.name.to_s,
-          "showHref" => nil,
-          "editHref" => nil
-        }
-      end
-      @total = total.to_i
+      @page = page
       @query = query
     end
 
     def envelope
       {
         data: {
-          items: @items,
-          indexHref: context.urls.route(:billing, :invoices),
-          newHref: nil
+          items: @page.items.map { |invoice| row(invoice) },
+          index_href: context.urls.route(:billing, :invoices)
         },
         meta: {},
-        query: {},
+        query: @query.to_h,
         pagination: {
           kind: "offset",
           page: @query.page,
-          perPage: @query.per_page,
-          total: @total,
-          pageCount: @total.zero? ? 0 : (@total.to_f / @query.per_page).ceil
+          per_page: @query.per_page,
+          total: @page.total,
+          page_count: @page.total.zero? ? 0 : (@page.total.to_f / @query.per_page).ceil
         },
         can: {}
+      }
+    end
+
+    private
+
+    def row(invoice)
+      {
+        id: invoice.id.to_s,
+        number: invoice.number,
+        customer_name: invoice.customer_name,
+        status: invoice.status,
+        total: Rafelo::Core::Money.wire(invoice.total_minor, invoice.currency),
+        issued_on: invoice.issued_on
       }
     end
   end

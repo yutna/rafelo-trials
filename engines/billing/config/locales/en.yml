@@ -4,8 +4,17 @@ en:
       title: "Billing"
     invoices:
       title: "Invoices"
-      edit: "Edit Invoice"
       empty: "No invoices yet."
       pagination: "Pagination"
       previous: "Previous"
       next: "Next"
+      number: "Invoice number"
+      customer: "Customer"
+      status: "Status"
+      total: "Total"
+      issued_on: "Issue date"
+      statuses:
+        draft: "Draft"
+        issued: "Issued"
+        paid: "Paid"
+        void: "Void"

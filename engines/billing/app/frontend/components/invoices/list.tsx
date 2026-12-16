@@ -1,49 +1,71 @@
-import type { Href } from "@design_system/safe_url";
-
 import { EmptyState } from "@design_system/empty_state";
-import { Link } from "@design_system/link";
+import { formatDate, formatMoney } from "@design_system/formatters";
+import { useLocale } from "@design_system/i18n_provider";
 
-type Item = {
-  id: string;
-  label: string;
-  showHref: Href | null;
-  editHref: Href | null;
+import type { InvoiceListRow, InvoiceStatus } from "./list.types";
+
+type ColumnLabels = {
+  number: string;
+  customer: string;
+  status: string;
+  total: string;
+  issuedOn: string;
 };
 
 export function InvoicesList({
   items,
   emptyLabel,
-  editLabel,
+  columns,
+  statusLabels,
 }: {
-  items: Item[];
+  items: InvoiceListRow[];
   emptyLabel: string;
-  editLabel: string;
+  columns: ColumnLabels;
+  statusLabels: Record<InvoiceStatus, string>;
 }) {
+  const { locale, timeZone } = useLocale();
+
   if (items.length === 0) {
     return <EmptyState testId="billing.invoices.index.empty" title={emptyLabel} />;
   }
+
   return (
-    <ul className="mt-4 space-y-2" data-testid="billing.invoices.index.list">
-      {items.map((item) => (
-        <li
-          key={item.id}
-          data-testid={`billing.invoices.index.row.${item.id}`}
-          className="flex items-center gap-3"
-        >
-          {item.showHref ? (
-            <Link testId={`billing.invoices.index.row.${item.id}.show`} href={item.showHref}>
-              {item.label}
-            </Link>
-          ) : (
-            item.label
-          )}
-          {item.editHref ? (
-            <Link testId={`billing.invoices.index.row.${item.id}.edit`} href={item.editHref}>
-              {editLabel}
-            </Link>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <table className="mt-6 w-full text-left" data-testid="billing.invoices.index.list">
+      <thead>
+        <tr>
+          <th scope="col">{columns.number}</th>
+          <th scope="col">{columns.customer}</th>
+          <th scope="col">{columns.status}</th>
+          <th scope="col">{columns.total}</th>
+          <th scope="col">{columns.issuedOn}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((invoice) => (
+          <tr key={invoice.id} data-testid={`billing.invoices.index.row.${invoice.id}`}>
+            <td data-testid={`billing.invoices.index.row.${invoice.id}.number`}>
+              {invoice.number}
+            </td>
+            <td data-testid={`billing.invoices.index.row.${invoice.id}.customer`}>
+              {invoice.customerName}
+            </td>
+            <td data-testid={`billing.invoices.index.row.${invoice.id}.status`}>
+              {statusLabels[invoice.status]}
+            </td>
+            <td data-testid={`billing.invoices.index.row.${invoice.id}.total`}>
+              {formatMoney(
+                invoice.total.minor,
+                invoice.total.currency,
+                invoice.total.exponent,
+                locale,
+              )}
+            </td>
+            <td data-testid={`billing.invoices.index.row.${invoice.id}.issued-on`}>
+              {formatDate(invoice.issuedOn, locale, timeZone)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
