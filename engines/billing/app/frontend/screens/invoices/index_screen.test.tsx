@@ -9,8 +9,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 const emptyProps = {
   items: [],
   indexHref: "/en/billing/invoices",
+  newHref: "/en/billing/invoices/new",
   pagination: null,
   can: {},
+  meta: { formToken: "token" },
 };
 
 async function renderEmptyScreen(locale: "en" | "th") {
