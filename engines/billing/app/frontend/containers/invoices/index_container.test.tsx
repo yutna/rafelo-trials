@@ -7,6 +7,11 @@ const inertia = vi.hoisted(() => ({ delete: vi.fn(), get: vi.fn() }));
 
 vi.mock("@inertiajs/react", () => ({
   router: inertia,
+  Link: ({ href, children, ...props }: { href: string } & React.ComponentProps<"a">) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
 }));
 
 import { InvoicesIndexContainer } from "./index_container";
@@ -22,13 +27,17 @@ const item = {
   deleteHref: "/en/billing/invoices/inv-1",
 };
 
-function renderContainer(canAllowed = true) {
+function renderContainer(canAllowed = true, createAllowed = false) {
   return render(
     <InvoicesIndexContainer
       items={[item]}
       indexHref="/en/billing/invoices"
+      newHref="/en/billing/invoices/new"
       pagination={null}
-      can={{ "invoice.delete": { allowed: canAllowed, reason: canAllowed ? null : "forbidden" } }}
+      can={{
+        "invoice.delete": { allowed: canAllowed, reason: canAllowed ? null : "forbidden" },
+        "invoice.create": { allowed: createAllowed, reason: createAllowed ? null : "forbidden" },
+      }}
       meta={{ formToken: "token" }}
     />,
   );
@@ -73,5 +82,20 @@ describe("InvoicesIndexContainer", () => {
     renderContainer(false);
 
     expect(screen.queryByTestId("billing.invoices.index.row.inv-1.delete")).not.toBeInTheDocument();
+  });
+
+  it("offers the add-invoice link when invoice.create is allowed", () => {
+    renderContainer(false, true);
+
+    expect(screen.getByTestId("billing.invoices.index.new.link")).toHaveAttribute(
+      "href",
+      "/en/billing/invoices/new",
+    );
+  });
+
+  it("hides the add-invoice link when invoice.create is not allowed", () => {
+    renderContainer(true, false);
+
+    expect(screen.queryByTestId("billing.invoices.index.new.link")).not.toBeInTheDocument();
   });
 });

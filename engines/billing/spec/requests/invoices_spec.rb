@@ -11,6 +11,12 @@ RSpec.describe "billing/invoices", type: :request do
       RafeloTrials::Billing::Permissions::INVOICE_DELETE
     ])
   end
+  let(:write_headers) do
+    auth_headers(grants: [
+      RafeloTrials::Billing::Permissions::INVOICE_READ,
+      RafeloTrials::Billing::Permissions::INVOICE_CREATE
+    ])
+  end
 
   def stub_invoice_index(fixture: "index.json", query: nil)
     stub = stub_request(:get, "#{upstream_base_url}/invoices")
@@ -22,9 +28,28 @@ RSpec.describe "billing/invoices", type: :request do
     )
   end
 
+  def stub_invoice_create(status: 201, body: nil)
+    body ||= Rails.root.join("engines/billing/spec/fixtures/upstream/api/invoices/create.json").read
+    stub_request(:post, "#{upstream_base_url}/invoices")
+      .with(
+        body: { customer_name: "Ada", status: "open", total: "1250.50" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
+      .to_return(status: status, body: body, headers: { "Content-Type" => "application/json" })
+  end
+
   def form_token(headers)
     get "/#{I18n.default_locale}/billing/invoices", headers: headers
     PageMatchers.page_of(response).dig("props", "meta", "formToken")
+  end
+
+  def new_form_token(headers)
+    get "/#{I18n.default_locale}/billing/invoices/new", headers: headers
+    PageMatchers.page_of(response).dig("props", "meta", "formToken")
+  end
+
+  def page_body
+    PageMatchers.page_of(response)
   end
 
   it "renders the index page contract at the maximum page size" do
@@ -157,5 +182,121 @@ RSpec.describe "billing/invoices", type: :request do
     follow_redirect(delete_headers.fetch("Cookie"))
     expect(PageMatchers.page_of(response).dig("props", "errors", "base"))
       .to eq(I18n.t("core.errors.fields.invalid"))
+  end
+
+  it "offers the add-invoice link only when invoice.create is allowed" do
+    stub_invoice_index(query: { page: "1", per_page: "25" })
+
+    get "/en/billing/invoices", headers: write_headers
+    expect(response).to have_http_status(:ok)
+    expect(page_body.dig("props", "can", "invoice.create", "allowed")).to be(true)
+    expect(page_body.dig("props", "data", "newHref")).to end_with("/en/billing/invoices/new")
+
+    get "/en/billing/invoices", headers: read_headers
+    expect(response).to have_http_status(:ok)
+    expect(page_body.dig("props", "can", "invoice.create", "allowed")).to be(false)
+  end
+
+  it "renders the new page contract with a form token" do
+    expect do
+      get "/#{I18n.default_locale}/billing/invoices/new", headers: write_headers
+    end.to within_budgets("billing/invoices/new")
+
+    expect(response).to have_http_status(:ok)
+    expect(page_body["component"]).to eq("billing/invoices/new")
+    expect(response).to match_page_schema("billing/invoices/new")
+    expect(response).to be_within_props_budget("billing/invoices/new")
+    expect(response).to have_resolvable_hrefs("billing/invoices/new")
+    expect(response).to match_policy_capabilities("billing/invoices/new")
+    expect(page_body.dig("props", "meta", "formToken")).to be_present
+    expect(page_body.dig("props", "data", "createHref")).to end_with("/en/billing/invoices")
+    expect(page_body.dig("props", "data", "indexHref")).to end_with("/en/billing/invoices")
+  end
+
+  it "creates an invoice with the idempotency claim and redirects to the list" do
+    token = new_form_token(write_headers)
+    stub_invoice_create
+
+    params = { customerName: "Ada", status: "open", total: "1250.50", token: token }
+    post "/en/billing/invoices", params: params, headers: write_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to end_with("/en/billing/invoices")
+    expect(flash[:notice]).to eq(I18n.t("billing.invoices.created"))
+    expect(Rafelo::Core::IdempotencyKey.count).to eq(1)
+    event = Rafelo::Core::AuditEvent.where(event: "write", outcome: "success").last
+    expect(event.resource).to eq("rafelo_trials/billing/invoices")
+    expect(event.action).to eq("create")
+    expect(a_request(:post, "#{upstream_base_url}/invoices")).to have_been_made.once
+
+    post "/en/billing/invoices", params: params, headers: write_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to end_with("/en/billing/invoices")
+    expect(a_request(:post, "#{upstream_base_url}/invoices")).to have_been_made.once
+  end
+
+  it "redirects back with translated errors when the form is invalid" do
+    post "/en/billing/invoices",
+         params: { customerName: "", status: "unknown", total: "not-a-number", token: "bad" },
+         headers: write_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to end_with("/en/billing/invoices/new")
+    follow_redirect(write_headers.fetch("Cookie"))
+    errors = page_body.dig("props", "errors")
+    expect(errors).to include(
+      "customerName" => "can't be blank",
+      "status" => "is not valid",
+      "total" => "is not valid"
+    )
+    expect(Rafelo::Core::IdempotencyKey.count).to eq(0)
+    expect(a_request(:post, "#{upstream_base_url}/invoices")).not_to have_been_made
+  end
+
+  it "redirects back with translated errors when the upstream rejects the create" do
+    token = new_form_token(write_headers)
+    stub_invoice_create(
+      status: 422,
+      body: '{"errors":{"customer_name":["taken"],"unknown_field":["oops"]}}'
+    )
+
+    post "/en/billing/invoices",
+         params: { customerName: "Ada", status: "open", total: "1250.50", token: token },
+         headers: write_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to end_with("/en/billing/invoices/new")
+    follow_redirect(write_headers.fetch("Cookie"))
+    errors = page_body.dig("props", "errors")
+    expect(errors).to include(
+      "customerName" => "has already been taken",
+      "base" => "is not valid"
+    )
+  end
+
+  it "redirects back with a conflict base error when the upstream answers 409" do
+    token = new_form_token(write_headers)
+    stub_invoice_create(status: 409, body: "{}")
+
+    post "/en/billing/invoices",
+         params: { customerName: "Ada", status: "open", total: "1250.50", token: token },
+         headers: write_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to end_with("/en/billing/invoices/new")
+    follow_redirect(write_headers.fetch("Cookie"))
+    expect(page_body.dig("props", "errors", "base")).to eq("The record changed since you opened it.")
+  end
+
+  it "refuses new and create without the create permission and calls no upstream" do
+    get "/en/billing/invoices/new", headers: read_headers
+    expect(response).to have_http_status(:forbidden)
+
+    post "/en/billing/invoices",
+         params: { customerName: "Ada", status: "open", total: "1250.50", token: "bad" },
+         headers: read_headers
+    expect(response).to have_http_status(:forbidden)
+    expect(a_request(:any, %r{#{upstream_base_url}/invoices})).not_to have_been_made
   end
 end

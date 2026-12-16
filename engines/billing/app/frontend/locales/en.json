@@ -4,6 +4,9 @@
   },
   "invoices": {
     "title": "Invoices",
+    "new": "New invoice",
+    "create": "Create invoice",
+    "created": "Invoice created.",
     "actions": "Actions",
     "delete": "Delete",
     "confirm_delete_title": "Delete this invoice?",
@@ -14,16 +17,27 @@
     "pagination": "Pagination",
     "previous": "Previous",
     "next": "Next",
+    "back": "Back to invoices",
+    "customer_name": "Customer name",
     "number": "Invoice number",
     "customer": "Customer",
     "status": "Status",
     "total": "Total",
     "issued_on": "Issue date",
     "statuses": {
+      "open": "Open",
       "draft": "Draft",
       "issued": "Issued",
       "paid": "Paid",
+      "cancelled": "Cancelled",
       "void": "Void"
+    },
+    "errors": {
+      "customer_name_blank": "Please enter a customer name.",
+      "customer_name_too_long": "Customer name is too long.",
+      "status_invalid": "Choose a valid status.",
+      "total_blank": "Please enter a total.",
+      "total_invalid": "Enter a total such as 1200 or 1200.50."
     }
   }
 }
