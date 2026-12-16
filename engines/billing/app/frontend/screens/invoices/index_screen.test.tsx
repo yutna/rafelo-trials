@@ -1,8 +1,11 @@
 import "@testing-library/jest-dom/vitest";
+import en from "@billing/locales/en.json";
+import th from "@billing/locales/th.json";
 import { I18nProvider } from "@design_system/i18n_provider";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import i18next from "i18next";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const inertia = vi.hoisted(() => ({
   delete: vi.fn(),
@@ -25,6 +28,14 @@ const invoice = {
   deleteHref: "/en/billing/invoices/inv-1",
 };
 
+const emptyProps = {
+  items: [],
+  indexHref: "/en/billing/invoices",
+  pagination: null,
+  can: {},
+  meta: { formToken: "token-1" },
+};
+
 function screenElement(allowed: boolean) {
   return (
     <I18nProvider locale="en" timeZone="UTC">
@@ -39,7 +50,25 @@ function screenElement(allowed: boolean) {
   );
 }
 
+async function renderEmptyScreen(locale: "en" | "th") {
+  await i18next.changeLanguage(locale);
+  render(
+    <I18nProvider locale={locale} timeZone="UTC">
+      <InvoicesIndexScreen {...emptyProps} />
+    </I18nProvider>,
+  );
+}
+
 describe("InvoicesIndexScreen", () => {
+  beforeAll(async () => {
+    await i18next.init({
+      lng: "en",
+      fallbackLng: "en",
+      interpolation: { escapeValue: false },
+      resources: { en: { billing: en }, th: { billing: th } },
+    });
+  });
+
   beforeEach(() => {
     inertia.delete.mockClear();
     inertia.get.mockClear();
@@ -72,5 +101,19 @@ describe("InvoicesIndexScreen", () => {
 
     expect(screen.queryByTestId("billing.invoices.index.row.inv-1.delete")).not.toBeInTheDocument();
     expect(screen.queryByTestId("billing.invoices.index.delete_dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows the English empty message from the catalog", async () => {
+    await renderEmptyScreen("en");
+
+    expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent(
+      "No invoices yet.",
+    );
+  });
+
+  it("shows the Thai empty message from the catalog", async () => {
+    await renderEmptyScreen("th");
+
+    expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent("ยังไม่มีใบแจ้งหนี้");
   });
 });
