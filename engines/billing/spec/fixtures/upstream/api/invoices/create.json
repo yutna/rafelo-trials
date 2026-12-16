@@ -1,0 +1,12 @@
+{
+  "data": {
+    "id": "invoice-101",
+    "number": "INV-1101",
+    "customer_name": "Ada",
+    "status": "open",
+    "total_minor": 100000,
+    "currency": "THB",
+    "issued_on": "2026-01-01",
+    "version": 1
+  }
+}

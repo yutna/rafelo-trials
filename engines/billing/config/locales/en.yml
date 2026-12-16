@@ -1,0 +1,21 @@
+en:
+  billing:
+    nav:
+      title: "Billing"
+    invoices:
+      title: "Invoices"
+      new: "New invoice"
+      empty: "No invoices yet."
+      pagination: "Pagination"
+      previous: "Previous"
+      next: "Next"
+      customer_name: "Customer name"
+      status: "Status"
+      statuses:
+        open: "Open"
+        paid: "Paid"
+        cancelled: "Cancelled"
+      total: "Total"
+      create: "Create invoice"
+      created: "Invoice %{number} created."
+      back: "Back"
