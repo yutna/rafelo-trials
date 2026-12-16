@@ -25,6 +25,7 @@ const invoice = {
   id: "inv-1",
   number: "INV-1000",
   customerName: "Ada",
+  customerEmail: "ada@example.test",
   status: "draft" as const,
   total: { minor: 10000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-01",
@@ -40,6 +41,9 @@ describe("InvoicesList", () => {
     expect(screen.getByTestId("billing.invoices.index.row.inv-1.customer")).toHaveTextContent(
       "Ada",
     );
+    expect(screen.getByTestId("billing.invoices.index.row.inv-1.customer_email")).toHaveTextContent(
+      "ada@example.test",
+    );
     expect(screen.getByTestId("billing.invoices.index.row.inv-1.status")).toHaveTextContent(
       "Draft",
     );
@@ -50,6 +54,21 @@ describe("InvoicesList", () => {
       "Jan 1, 2026",
     );
     expect(screen.queryByTestId("billing.invoices.index.row.inv-1.delete")).not.toBeInTheDocument();
+  });
+
+  it("renders the customer email beneath the name as muted plain text in the customer cell", () => {
+    render(<InvoicesList items={[invoice]} emptyLabel="No invoices yet." labels={labels} />);
+
+    const cell = screen.getByTestId("billing.invoices.index.row.inv-1.customer");
+    const email = screen.getByTestId("billing.invoices.index.row.inv-1.customer_email");
+
+    expect(cell).toContainElement(email);
+    expect(cell.firstElementChild).toHaveTextContent("Ada");
+    expect(cell.children).toHaveLength(2);
+    expect(cell.children[1]).toBe(email);
+    expect(email).toHaveTextContent("ada@example.test");
+    expect(email).toHaveClass("text-muted-foreground");
+    expect(email.closest("a")).toBeNull();
   });
 
   it("renders the translated empty state", () => {

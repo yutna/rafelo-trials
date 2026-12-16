@@ -19,6 +19,7 @@ const invoice = {
   id: "inv-1",
   number: "INV-1000",
   customerName: "Ada",
+  customerEmail: "ada@example.test",
   status: "draft" as const,
   total: { minor: 10000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-01",

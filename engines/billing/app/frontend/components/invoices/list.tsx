@@ -68,7 +68,13 @@ export function InvoicesList({
                 data-testid={`billing.invoices.index.row.${invoice.id}.customer`}
                 className="py-2 pr-4"
               >
-                {invoice.customerName}
+                <span className="block">{invoice.customerName}</span>
+                <span
+                  data-testid={`billing.invoices.index.row.${invoice.id}.customer_email`}
+                  className="block text-sm text-muted-foreground"
+                >
+                  {invoice.customerEmail}
+                </span>
               </td>
               <td
                 data-testid={`billing.invoices.index.row.${invoice.id}.status`}
