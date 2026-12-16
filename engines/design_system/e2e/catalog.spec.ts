@@ -56,6 +56,9 @@ test("catalog screenshot matches its committed baseline", async ({ page }) => {
   await expect(page.getByTestId("catalog-download")).toHaveAttribute("download", "icon.svg");
   await expect(page.getByTestId("catalog-chart")).toBeVisible();
   await expect(page.getByTestId("catalog-empty")).toBeVisible();
+  for (const tone of ["neutral", "success", "warning"] as const) {
+    await expect(page.getByTestId(`catalog-status-badge-${tone}`)).toBeVisible();
+  }
   await expectCatalogFits(page);
   await expect(page).toHaveScreenshot("catalog.png", { fullPage: false, animations: "disabled" });
 });
@@ -69,6 +72,9 @@ test("Thai catalog shows the Buddhist calendar", async ({ page }) => {
   await expect(chart).toHaveAttribute("aria-label", "แผนภูมิตัวอย่าง");
   await expect(chart).not.toHaveAttribute("aria-hidden");
   await expect(page.getByTestId("catalog-empty")).toBeVisible();
+  for (const tone of ["neutral", "success", "warning"] as const) {
+    await expect(page.getByTestId(`catalog-status-badge-${tone}`)).toBeVisible();
+  }
   await expectCatalogFits(page);
   await expect(page).toHaveScreenshot("catalog-th.png", {
     fullPage: false,

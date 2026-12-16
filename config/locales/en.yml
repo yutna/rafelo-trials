@@ -59,3 +59,6 @@ en:
       details_body: "The details panel."
       history: "History"
       history_body: "The history panel."
+      status_badge_neutral: "Draft"
+      status_badge_success: "Paid"
+      status_badge_warning: "Overdue"

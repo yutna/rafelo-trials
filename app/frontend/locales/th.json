@@ -61,6 +61,9 @@
     "details": "รายละเอียด",
     "details_body": "เนื้อหาแผงรายละเอียด",
     "history": "ประวัติ",
-    "history_body": "เนื้อหาแผงประวัติ"
+    "history_body": "เนื้อหาแผงประวัติ",
+    "status_badge_neutral": "ฉบับร่าง",
+    "status_badge_success": "ชำระแล้ว",
+    "status_badge_warning": "เกินกำหนดชำระ"
   }
 }
