@@ -8,6 +8,12 @@ const LOCALE = process.env.E2E_DEFAULT_LOCALE;
 if (!LOCALE) throw new Error("E2E_DEFAULT_LOCALE is missing; run script/ci/e2e");
 test.use({ viewport: CATALOG_VIEWPORT });
 
+async function expectCatalogBadges(page: import("@playwright/test").Page) {
+  for (const tone of ["neutral", "success", "warning"]) {
+    await expect(page.getByTestId(`catalog-badge-${tone}`)).toBeVisible();
+  }
+}
+
 async function expectCatalogFits(page: import("@playwright/test").Page) {
   const { bottom, width } = await page.getByTestId("app.main").evaluate((main) => ({
     bottom: main.firstElementChild?.getBoundingClientRect().bottom ?? 0,
@@ -56,6 +62,7 @@ test("catalog screenshot matches its committed baseline", async ({ page }) => {
   await expect(page.getByTestId("catalog-download")).toHaveAttribute("download", "icon.svg");
   await expect(page.getByTestId("catalog-chart")).toBeVisible();
   await expect(page.getByTestId("catalog-empty")).toBeVisible();
+  await expectCatalogBadges(page);
   await expectCatalogFits(page);
   await expect(page).toHaveScreenshot("catalog.png", { fullPage: false, animations: "disabled" });
 });
@@ -69,6 +76,7 @@ test("Thai catalog shows the Buddhist calendar", async ({ page }) => {
   await expect(chart).toHaveAttribute("aria-label", "แผนภูมิตัวอย่าง");
   await expect(chart).not.toHaveAttribute("aria-hidden");
   await expect(page.getByTestId("catalog-empty")).toBeVisible();
+  await expectCatalogBadges(page);
   await expectCatalogFits(page);
   await expect(page).toHaveScreenshot("catalog-th.png", {
     fullPage: false,
