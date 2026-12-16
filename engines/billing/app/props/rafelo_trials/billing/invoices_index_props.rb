@@ -37,6 +37,7 @@ module RafeloTrials::Billing
         id: invoice.id,
         number: invoice.number,
         customer_name: invoice.customer_name,
+        customer_email: invoice.customer_email,
         status: invoice.status,
         total: Rafelo::Core::Money.wire(invoice.total_minor, invoice.currency),
         issued_on: invoice.issued_on,
