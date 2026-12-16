@@ -40,6 +40,7 @@ RSpec.describe "billing/invoices", type: :request do
       "id" => first.fetch("id"),
       "number" => first.fetch("number"),
       "customerName" => first.dig("customer", "name"),
+      "customerEmail" => first.fetch("customer_email"),
       "status" => first.fetch("status"),
       "total" => {
         "minor" => first.fetch("total_minor"),
@@ -59,6 +60,7 @@ RSpec.describe "billing/invoices", type: :request do
     expect(response).to match_page_schema("billing/invoices/index")
     props = PageMatchers.page_of(response).fetch("props")
     expect(props.dig("app", "locale")).to eq("th")
+    expect(props.dig("data", "items", 0, "customerEmail")).to eq("customer.1@example.test")
     expect(props.fetch("nav").map { |entry| entry.fetch("label") }).to include("การเรียกเก็บเงิน")
   end
 
