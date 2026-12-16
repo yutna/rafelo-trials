@@ -11,6 +11,7 @@ const EN = {
   "menu.edit": "Edit",
   "pagination.label": "Orders pages",
   "chart.empty": "",
+  "status_badge.label": "Paid",
 } as const;
 
 type TestNameKey = keyof typeof EN;
