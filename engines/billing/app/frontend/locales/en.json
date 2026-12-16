@@ -1,5 +1,23 @@
 {
   "nav": {
     "title": "Billing"
+  },
+  "invoices": {
+    "title": "Invoices",
+    "empty": "No invoices yet.",
+    "number": "Number",
+    "customer": "Customer",
+    "status": "Status",
+    "total": "Total",
+    "issued_on": "Issue date",
+    "statuses": {
+      "draft": "Draft",
+      "issued": "Issued",
+      "paid": "Paid",
+      "void": "Void"
+    },
+    "pagination": "Pagination",
+    "previous": "Previous",
+    "next": "Next"
   }
 }

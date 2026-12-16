@@ -1,0 +1,10 @@
+export type InvoiceStatus = "draft" | "issued" | "paid" | "void";
+
+export type InvoiceListRow = {
+  id: string;
+  number: string;
+  customerName: string;
+  status: InvoiceStatus;
+  total: { minor: number; currency: string; exponent: number };
+  issuedOn: string;
+};
