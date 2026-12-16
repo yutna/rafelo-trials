@@ -1,3 +1,4 @@
+import { Button } from "@design_system/button";
 import { EmptyState } from "@design_system/empty_state";
 import { formatDate, formatMoney } from "@design_system/formatters";
 import { useLocale } from "@design_system/i18n_provider";
@@ -8,10 +9,14 @@ export function InvoicesList({
   items,
   emptyLabel,
   labels,
+  canDelete = false,
+  onDeleteRequest,
 }: {
   items: InvoiceListRow[];
   emptyLabel: string;
   labels: InvoiceListLabels;
+  canDelete?: boolean;
+  onDeleteRequest?: (invoice: InvoiceListRow) => void;
 }) {
   const { locale, timeZone } = useLocale();
 
@@ -36,9 +41,14 @@ export function InvoicesList({
             <th scope="col" className="py-2 pr-4 text-sm font-medium">
               {labels.total}
             </th>
-            <th scope="col" className="py-2 text-sm font-medium">
+            <th scope="col" className="py-2 pr-4 text-sm font-medium">
               {labels.issuedOn}
             </th>
+            {canDelete ? (
+              <th scope="col" className="py-2 text-sm font-medium">
+                {labels.actions}
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -79,10 +89,21 @@ export function InvoicesList({
               </td>
               <td
                 data-testid={`billing.invoices.index.row.${invoice.id}.issued_on`}
-                className="py-2"
+                className="py-2 pr-4"
               >
                 {formatDate(invoice.issuedOn, locale, timeZone)}
               </td>
+              {canDelete ? (
+                <td className="py-2">
+                  <Button
+                    testId={`billing.invoices.index.row.${invoice.id}.delete`}
+                    variant="danger"
+                    onPress={() => onDeleteRequest?.(invoice)}
+                  >
+                    {labels.delete}
+                  </Button>
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>

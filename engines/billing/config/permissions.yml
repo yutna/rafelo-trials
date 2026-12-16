@@ -1,4 +1,5 @@
 ---
 billing:
   invoice:
+  - delete
   - read
