@@ -1,5 +1,13 @@
 {
   "nav": {
     "title": "[th] Billing"
+  },
+  "invoices": {
+    "title": "[th] Invoices",
+    "edit": "[th] Edit Invoice",
+    "empty": "[th] No invoices yet.",
+    "pagination": "[th] Pagination",
+    "previous": "[th] Previous",
+    "next": "[th] Next"
   }
 }
