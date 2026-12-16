@@ -1,0 +1,110 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "open3"
+require "tmpdir"
+
+root = File.expand_path("../..", __dir__)
+script = File.join(root, "script", "ci", "test_selectors")
+
+cases = [
+  [ "engine vitest text selector", "engines/sample/app/frontend/thing.test.tsx",
+    "expect(screen.getByText('can't be blank')).toBeInTheDocument();\n", 1 ],
+  [ "engine vitest test id", "engines/sample/app/frontend/thing.test.tsx",
+    "expect(screen.getByTestId('sample.thing.error')).toHaveTextContent('can't be blank');\n", 0 ],
+  [ "engine e2e locator", "engines/sample/e2e/thing.spec.ts",
+    "page.locator('.error');\n", 1 ],
+  [ "engine e2e click selector", "engines/sample/e2e/thing.spec.ts",
+    "await page.click('.error');\n", 1 ],
+  [ "engine e2e dollar selector", "engines/sample/e2e/thing.spec.ts",
+    "await page.$('.error');\n", 1 ],
+  [ "engine e2e fill selector", "engines/sample/e2e/thing.spec.ts",
+    "await page.fill('#email', 'someone@example.com');\n", 1 ],
+  [ "engine e2e waitForSelector", "engines/sample/e2e/thing.spec.ts",
+    "await page.waitForSelector('.error');\n", 1 ],
+  [ "engine e2e dragAndDrop selector", "engines/sample/e2e/thing.spec.ts",
+    "await page.dragAndDrop('.source', '.target');\n", 1 ],
+  [ "engine e2e frameLocator selector", "engines/sample/e2e/thing.spec.ts",
+    "page.frameLocator('#frame');\n", 1 ],
+  [ "engine e2e locator chain selector", "engines/sample/e2e/thing.spec.ts",
+    "await page.getByRole('button', { name: 'Save' }).locator('.danger').click();\n", 1 ],
+  [ "engine e2e role chain click", "engines/sample/e2e/thing.spec.ts",
+    "await page.getByRole('button', { name: 'Save' }).click();\n", 0 ],
+  [ "engine e2e test id chain click", "engines/sample/e2e/thing.spec.ts",
+    "await page.getByTestId('save').click();\n", 0 ],
+  [ "engine e2e navigation", "engines/sample/e2e/thing.spec.ts",
+    "await page.goto('/en');\n", 0 ],
+  [ "bare dragAndDrop helper", "engines/sample/e2e/thing.spec.ts",
+    "async function dragAndDrop() {}\nawait dragAndDrop('.source', '.target');\n", 0 ],
+  [ "bare frameLocator helper", "engines/sample/e2e/thing.spec.ts",
+    "async function frameLocator() {}\nawait frameLocator('#frame');\n", 0 ],
+  [ "bare locator helper", "engines/sample/e2e/thing.spec.ts",
+    "async function locator() {}\nawait locator('.error');\n", 0 ],
+  [ "engine e2e label", "engines/sample/e2e/thing.spec.ts",
+    "page.getByLabel('Email');\n", 1 ],
+  [ "Testing Library text variants", "app/frontend/pages/home.test.tsx",
+    "screen.findByText('Save');\nscreen.queryByLabelText('Email');\n" \
+      "screen.getByPlaceholderText('Name');\nscreen.getAllByTitle('Help');\n", 1 ],
+  [ "display value and alt text", "app/frontend/pages/home.test.tsx",
+    "screen.getByDisplayValue('Widget');\nscreen.getByAltText('Logo');\n", 1 ],
+  [ "computed text selector", "app/frontend/pages/home.test.tsx",
+    "screen['getByText']('Save');\n", 1 ],
+  [ "text selector in a comment is ignored", "app/frontend/pages/home.test.tsx",
+    "// Do not use screen.getByText in this suite.\n", 0 ],
+  [ "text selector in a string is ignored", "app/frontend/pages/home.test.tsx",
+    "expect(message).toBe('use .locator');\n", 0 ],
+  # TS-04 role names are owned by the ESLint rule rafelo/role-name-from-i18n;
+  # test_selectors must not report the same query a second time.
+  [ "role query with a literal name is delegated", "engines/sample/app/frontend/thing.test.tsx",
+    "screen.getByRole('button', { name: 'Save' });\n", 0 ],
+  [ "role query without a name is delegated", "engines/sample/app/frontend/thing.test.tsx",
+    "screen.getByRole('button');\n", 0 ]
+]
+
+failures = 0
+cases.each do |name, path, contents, expected|
+  Dir.mktmpdir("rafelo-selectors") do |tmp|
+    FileUtils.mkdir_p(File.dirname(File.join(tmp, path)))
+    FileUtils.mkdir_p(File.join(tmp, "app", "frontend"))
+    File.write(File.join(tmp, "app", "frontend", "ok.test.tsx"),
+               "expect(screen.getByTestId('ok')).toBeInTheDocument();\n")
+    File.write(File.join(tmp, path), contents)
+
+    output, status = Open3.capture2e(script, "--root", tmp)
+    next if status.exitstatus == expected &&
+            (expected.zero? || (output.include?("bad-selector") && output.include?(path)))
+
+    failures += 1
+    warn "test_selectors_canary: #{name} exited #{status.exitstatus}, expected #{expected}"
+    warn output
+  end
+end
+
+# A missing root is a configuration error, not a crash.
+missing = File.join(Dir.tmpdir, "rafelo-test_selectors-missing-#{Process.pid}")
+output, status = Open3.capture2e(script, "--root", missing)
+cases.append([ "missing root", "no root", "", 1 ])
+unless status.exitstatus == 1 && output.include?("root does not exist")
+  failures += 1
+  warn "test_selectors_canary: missing root exited #{status.exitstatus}, expected 1"
+  warn output
+end
+
+# An empty root fails closed instead of passing with nothing to check.
+Dir.mktmpdir("rafelo-selectors-empty-") do |tmp|
+  output, status = Open3.capture2e(script, "--root", tmp)
+  cases.append([ "empty root", "no test files", "", 1 ])
+  unless status.exitstatus == 1 && output.include?("no test files found")
+    failures += 1
+    warn "test_selectors_canary: empty root exited #{status.exitstatus}, expected 1"
+    warn output
+  end
+end
+
+if failures.positive?
+  warn "test_selectors_canary: checked #{cases.length} cases; failures=#{failures}"
+  exit 1
+end
+
+warn "test_selectors_canary: checked #{cases.length} cases; failures=0"
