@@ -1,1 +1,4 @@
-billing: {}
+---
+billing:
+  invoice:
+  - read

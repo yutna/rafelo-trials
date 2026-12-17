@@ -1,0 +1,90 @@
+import "@testing-library/jest-dom/vitest";
+import { formatDate, formatMoney } from "@design_system/formatters";
+import { I18nProvider } from "@design_system/i18n_provider";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { InvoiceListLabels, InvoiceListRow } from "./list.types";
+
+import { InvoicesList } from "./list";
+
+const invoice: InvoiceListRow = {
+  id: "inv-1",
+  number: "INV-1000",
+  customerName: "Ada",
+  status: "draft",
+  total: { minor: 1250, currency: "THB", exponent: 2 },
+  issuedOn: "2026-11-12",
+};
+
+const englishLabels: InvoiceListLabels = {
+  number: "Invoice number",
+  customer: "Customer name",
+  status: "Status",
+  total: "Total",
+  issuedOn: "Issue date",
+  empty: "No invoices yet.",
+  statuses: { draft: "Draft", issued: "Issued", paid: "Paid", void: "Void" },
+};
+
+function renderList(locale = "en", labels = englishLabels) {
+  return render(
+    <I18nProvider locale={locale} timeZone="Asia/Bangkok">
+      <InvoicesList items={[invoice]} labels={labels} />
+    </I18nProvider>,
+  );
+}
+
+describe("InvoicesList", () => {
+  it("renders the invoice number, customer name, status, total and issue date", () => {
+    renderList();
+
+    expect(screen.getByTestId("billing.invoices.index.list")).toBeVisible();
+    expect(screen.getByTestId("billing.invoices.index.row.inv-1.number")).toHaveTextContent(
+      "INV-1000",
+    );
+    expect(screen.getByTestId("billing.invoices.index.row.inv-1.customer")).toHaveTextContent(
+      "Ada",
+    );
+    expect(screen.getByTestId("billing.invoices.index.row.inv-1.status")).toHaveTextContent(
+      "Draft",
+    );
+    expect(screen.getByTestId("billing.invoices.index.row.inv-1.total")).toHaveTextContent(
+      formatMoney(1250, "THB", 2, "en"),
+    );
+    expect(screen.getByTestId("billing.invoices.index.row.inv-1.issued-on")).toHaveTextContent(
+      formatDate("2026-11-12", "en", "Asia/Bangkok"),
+    );
+  });
+
+  it("shows the Buddhist Era year and translated labels in Thai", () => {
+    renderList("th", {
+      number: "เลขที่ใบแจ้งหนี้",
+      customer: "ชื่อลูกค้า",
+      status: "สถานะ",
+      total: "ยอดรวม",
+      issuedOn: "วันที่ออก",
+      empty: "ยังไม่มีใบแจ้งหนี้",
+      statuses: { draft: "ฉบับร่าง", issued: "ออกแล้ว", paid: "ชำระแล้ว", void: "โมฆะ" },
+    });
+
+    expect(screen.getByTestId("billing.invoices.index.row.inv-1.status")).toHaveTextContent(
+      "ฉบับร่าง",
+    );
+    const issuedOn = screen.getByTestId("billing.invoices.index.row.inv-1.issued-on");
+    expect(issuedOn).toHaveTextContent(formatDate("2026-11-12", "th", "Asia/Bangkok"));
+    expect(issuedOn).toHaveTextContent("2569");
+  });
+
+  it("renders the translated empty state", () => {
+    render(
+      <I18nProvider locale="en" timeZone="UTC">
+        <InvoicesList items={[]} labels={englishLabels} />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent(
+      "No invoices yet.",
+    );
+  });
+});
