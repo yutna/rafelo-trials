@@ -11,7 +11,13 @@ const emptyProps = {
   indexHref: "/en/billing/invoices",
   newInvoiceHref: "/en/billing/invoices/new",
   pagination: null,
-  can: { "invoice.create": { allowed: false, reason: "forbidden" } },
+  query: { page: 1, perPage: 25, sort: null, direction: "asc", filters: {} },
+  meta: { formToken: "token" },
+  errors: {},
+  can: {
+    "invoice.create": { allowed: false, reason: "forbidden" },
+    "invoice.delete": { allowed: false, reason: "forbidden" },
+  },
 };
 
 async function renderEmptyScreen(locale: "en" | "th") {

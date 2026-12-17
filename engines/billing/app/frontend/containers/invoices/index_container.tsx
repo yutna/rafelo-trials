@@ -2,7 +2,9 @@ import type { InvoiceListRow } from "@billing/components/invoices/list.types";
 import type { Href } from "@design_system/safe_url";
 
 import { InvoicesList } from "@billing/components/invoices/list";
+import { useDeleteInvoice } from "@billing/hooks/invoices/use_delete_invoice";
 import { useBillingTranslation } from "@billing/i18n";
+import { ConfirmDialog } from "@design_system/confirm_dialog";
 import { Link } from "@design_system/link";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
@@ -27,7 +29,16 @@ type Props = {
   indexHref: Href;
   newInvoiceHref: Href;
   pagination: PaginationData | null;
+  query: {
+    page: number;
+    perPage: number;
+    sort: string | null;
+    direction: string;
+    filters: Record<string, string>;
+  };
   can: Record<string, { allowed: boolean; reason: string | null }>;
+  meta: { formToken: string };
+  errors: Record<string, string>;
 };
 
 export function InvoicesIndexContainer({
@@ -35,9 +46,14 @@ export function InvoicesIndexContainer({
   indexHref,
   newInvoiceHref,
   pagination,
+  query,
   can,
+  meta,
+  errors,
 }: Props) {
   const t = useBillingTranslation();
+  const canDelete = can["invoice.delete"]?.allowed ?? false;
+  const { target, requestDelete, cancelDelete, confirmDelete } = useDeleteInvoice({ meta, query });
   const labels = {
     number: t("invoices.number"),
     customer: t("invoices.customer"),
@@ -53,6 +69,8 @@ export function InvoicesIndexContainer({
       open: t("invoices.statuses.open"),
       cancelled: t("invoices.statuses.cancelled"),
     },
+    actions: t("invoices.actions"),
+    delete: t("invoices.delete"),
   };
 
   return (
@@ -71,7 +89,17 @@ export function InvoicesIndexContainer({
           </Link>
         ) : null}
       </div>
-      <InvoicesList items={items} labels={labels} />
+      {errors.base ? (
+        <p role="alert" className="mt-4 text-danger" data-testid="billing.invoices.index.error">
+          {errors.base}
+        </p>
+      ) : null}
+      <InvoicesList
+        items={items}
+        labels={labels}
+        canDelete={canDelete}
+        onDelete={(invoice) => requestDelete(invoice)}
+      />
       {pagination?.kind === "offset" && pagination.pageCount > 1 ? (
         <Pagination
           testId="billing.invoices.index.pagination"
@@ -82,6 +110,19 @@ export function InvoicesIndexContainer({
           previousLabel={t("invoices.previous")}
           nextLabel={t("invoices.next")}
           onPageChange={(page) => router.get(indexHref, { page })}
+        />
+      ) : null}
+      {canDelete ? (
+        <ConfirmDialog
+          testId="billing.invoices.index.delete-dialog"
+          title={t("invoices.delete_title")}
+          message={t("invoices.delete_message", { number: target.number })}
+          confirmLabel={t("invoices.delete")}
+          cancelLabel={t("invoices.cancel")}
+          open={target.id !== ""}
+          onConfirm={confirmDelete}
+          onCancel={cancelDelete}
+          destructive
         />
       ) : null}
     </section>

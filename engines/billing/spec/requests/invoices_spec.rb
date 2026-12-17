@@ -16,7 +16,8 @@ RSpec.describe "Billing invoices", type: :request do
   let(:headers) do
     auth_headers(grants: [
       RafeloTrials::Billing::Permissions::INVOICE_READ,
-      RafeloTrials::Billing::Permissions::INVOICE_CREATE
+      RafeloTrials::Billing::Permissions::INVOICE_CREATE,
+      RafeloTrials::Billing::Permissions::INVOICE_DELETE
     ])
   end
   let(:read_headers) do
@@ -46,6 +47,12 @@ RSpec.describe "Billing invoices", type: :request do
     PageMatchers.page_of(response)
   end
 
+  def form_token
+    get "/#{locale}/billing/invoices", headers: headers
+    expect(response).to have_http_status(:ok)
+    page_body.dig("props", "meta", "formToken")
+  end
+
   it "renders the index page contract at the maximum page size" do
     stub_invoices
 
@@ -72,21 +79,25 @@ RSpec.describe "Billing invoices", type: :request do
       "customerEmail" => "customer.1@example.test",
       "status" => "draft",
       "total" => { "minor" => 1250, "currency" => "THB", "exponent" => 2 },
-      "issuedOn" => "2026-11-12"
+      "issuedOn" => "2026-11-12",
+      "deleteHref" => "/#{locale}/billing/invoices/inv-1"
     )
     expect(props.dig("data", "newInvoiceHref")).to eq("/#{locale}/billing/invoices/new")
     expect(props.dig("can", "invoice.create", "allowed")).to be(true)
+    expect(props.dig("can", "invoice.delete", "allowed")).to be(true)
+    expect(props.dig("meta", "formToken")).to be_present
     expect(props.dig("nav").select { |entry| entry["current"] }.map { |entry| entry["key"] })
       .to eq([ "billing" ])
   end
 
-  it "offers no new invoice link to a read-only viewer" do
+  it "offers no create or delete capability to a read-only viewer" do
     stub_invoices
 
     get "/#{locale}/billing/invoices", headers: read_headers
 
     expect(response).to have_http_status(:ok)
     expect(page_body.dig("props", "can", "invoice.create", "allowed")).to be(false)
+    expect(page_body.dig("props", "can", "invoice.delete", "allowed")).to be(false)
     expect(page_body.dig("props", "data", "newInvoiceHref")).to eq("/#{locale}/billing/invoices/new")
   end
 
@@ -242,5 +253,94 @@ RSpec.describe "Billing invoices", type: :request do
     expect(page_body.dig("props", "errors", "base")).to eq(
       I18n.t("core.errors.fields.conflict", locale: locale)
     )
+  end
+
+  it "deletes an invoice, returns to the list with its query and shows a notice" do
+    stub_invoices
+    token = form_token
+    upstream = stub_request(:delete, "#{upstream_base_url}/invoices/inv-1")
+      .to_return(status: 204, body: "")
+
+    delete "/#{locale}/billing/invoices/inv-1",
+      params: { token: token, page: 2, per_page: 25, status: "draft" },
+      headers: headers
+
+    expect(response).to have_http_status(:see_other)
+    uri = URI(response.location)
+    expect(uri.path).to eq("/#{locale}/billing/invoices")
+    expect(Rack::Utils.parse_query(uri.query)).to eq("page" => "2", "status" => "draft")
+    expect(upstream).to have_been_requested.once
+
+    event = Rafelo::Core::AuditEvent.where(event: "write", outcome: "success").last
+    expect(event.action).to eq("destroy")
+    expect(event.upstream_id).to eq("inv-1")
+
+    follow_redirect(headers.fetch("Cookie"))
+    expect(page_body.dig("flash", "notice")).to eq("Invoice deleted.")
+  end
+
+  it "replays a repeated delete token without calling the upstream again" do
+    stub_invoices
+    token = form_token
+    upstream = stub_request(:delete, "#{upstream_base_url}/invoices/inv-1")
+      .to_return(status: 204, body: "")
+
+    delete "/#{locale}/billing/invoices/inv-1", params: { token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    first_location = response.location
+
+    delete "/#{locale}/billing/invoices/inv-1", params: { token: token }, headers: headers
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to eq(first_location)
+    expect(upstream).to have_been_requested.once
+  end
+
+  it "forbids a viewer without the delete permission and calls no upstream" do
+    upstream = stub_request(:delete, "#{upstream_base_url}/invoices/inv-1")
+      .to_return(status: 204, body: "")
+
+    delete "/#{locale}/billing/invoices/inv-1",
+      params: { token: "any" },
+      headers: read_headers
+
+    expect(response).to have_http_status(:forbidden)
+    expect(page_body.dig("props", "data", "code")).to eq("auth.forbidden")
+    expect(upstream).not_to have_been_requested
+  end
+
+  it "redirects an upstream conflict back to the list with a translated base error" do
+    stub_invoices
+    token = form_token
+    stub_request(:delete, "#{upstream_base_url}/invoices/inv-1")
+      .to_return(
+        status: 409,
+        body: { error: { code: "resource.conflict" } }.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
+
+    delete "/#{locale}/billing/invoices/inv-1", params: { token: token }, headers: headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(URI(response.location).path).to eq("/#{locale}/billing/invoices")
+    follow_redirect(headers.fetch("Cookie"))
+    expect(page_body.dig("props", "errors", "base")).to eq("The record changed since you opened it.")
+  end
+
+  it "redirects an upstream validation failure back to the list with a base error" do
+    stub_invoices
+    token = form_token
+    stub_request(:delete, "#{upstream_base_url}/invoices/inv-1")
+      .to_return(
+        status: 422,
+        body: { errors: { status: "invalid" } }.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
+
+    delete "/#{locale}/billing/invoices/inv-1", params: { token: token }, headers: headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(URI(response.location).path).to eq("/#{locale}/billing/invoices")
+    follow_redirect(headers.fetch("Cookie"))
+    expect(page_body.dig("props", "errors", "base")).to eq("is not valid")
   end
 end
