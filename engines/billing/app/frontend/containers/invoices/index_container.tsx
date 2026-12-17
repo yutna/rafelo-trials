@@ -5,6 +5,7 @@ import { InvoicesList } from "@billing/components/invoices/list";
 import { useDeleteInvoice } from "@billing/hooks/invoices/use_delete_invoice";
 import { useBillingTranslation } from "@billing/i18n";
 import { ConfirmDialog } from "@design_system/confirm_dialog";
+import { Link } from "@design_system/link";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
 
@@ -26,6 +27,7 @@ type PaginationData =
 type Props = {
   items: InvoiceListRow[];
   indexHref: Href;
+  newInvoiceHref: Href;
   pagination: PaginationData | null;
   query: {
     page: number;
@@ -42,6 +44,7 @@ type Props = {
 export function InvoicesIndexContainer({
   items,
   indexHref,
+  newInvoiceHref,
   pagination,
   query,
   can,
@@ -63,6 +66,8 @@ export function InvoicesIndexContainer({
       issued: t("invoices.statuses.issued"),
       paid: t("invoices.statuses.paid"),
       void: t("invoices.statuses.void"),
+      open: t("invoices.statuses.open"),
+      cancelled: t("invoices.statuses.cancelled"),
     },
     actions: t("invoices.actions"),
     delete: t("invoices.delete"),
@@ -70,9 +75,20 @@ export function InvoicesIndexContainer({
 
   return (
     <section className="mx-auto max-w-5xl px-6 py-16">
-      <h1 className="text-display font-semibold" data-testid="billing.invoices.index.title">
-        {t("invoices.title")}
-      </h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-display font-semibold" data-testid="billing.invoices.index.title">
+          {t("invoices.title")}
+        </h1>
+        {can["invoice.create"]?.allowed ? (
+          <Link
+            testId="billing.invoices.index.new.link"
+            href={newInvoiceHref}
+            className="rounded-card bg-primary px-4 py-2 text-white"
+          >
+            <span data-testid="billing.invoices.index.new">{t("invoices.new")}</span>
+          </Link>
+        ) : null}
+      </div>
       {errors.base ? (
         <p role="alert" className="mt-4 text-danger" data-testid="billing.invoices.index.error">
           {errors.base}

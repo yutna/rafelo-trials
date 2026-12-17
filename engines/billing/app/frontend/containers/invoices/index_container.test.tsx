@@ -32,7 +32,14 @@ beforeAll(async () => {
             status: "Status",
             total: "Total",
             issued_on: "Issue date",
-            statuses: { draft: "Draft", issued: "Issued", paid: "Paid", void: "Void" },
+            statuses: {
+              draft: "Draft",
+              issued: "Issued",
+              paid: "Paid",
+              void: "Void",
+              open: "Open",
+              cancelled: "Cancelled",
+            },
             actions: "Actions",
             delete: "Delete",
             cancel: "Cancel",
@@ -49,6 +56,7 @@ const invoice = {
   id: "inv-1",
   number: "INV-1000",
   customerName: "Ada",
+  customerEmail: "customer.1@example.test",
   status: "draft",
   total: { minor: 1250, currency: "THB", exponent: 2 },
   issuedOn: "2026-11-12",
@@ -61,9 +69,16 @@ function page(canDelete: boolean, errors: Record<string, string> = {}) {
       <InvoicesIndexScreen
         items={[invoice]}
         indexHref="/en/billing/invoices"
+        newInvoiceHref="/en/billing/invoices/new"
         pagination={null}
         query={{ page: 1, perPage: 25, sort: null, direction: "asc", filters: {} }}
-        can={{ "invoice.delete": { allowed: canDelete, reason: canDelete ? null : "forbidden" } }}
+        can={{
+          "invoice.create": { allowed: false, reason: "forbidden" },
+          "invoice.delete": {
+            allowed: canDelete,
+            reason: canDelete ? null : "forbidden",
+          },
+        }}
         meta={{ formToken: "token-1" }}
         errors={errors}
       />

@@ -23,6 +23,16 @@ module RafeloTrials
         InvoicesPage.new(items: items, total: payload.dig("pagination", "total").to_i)
       end
 
+      def create(payload:, idempotency_key:)
+        response = client.post(
+          "invoices",
+          body: payload.to_json,
+          headers: { "Content-Type" => "application/json" },
+          idempotency_key: idempotency_key
+        )
+        invoice(parse(response.body).fetch("data"))
+      end
+
       def destroy(id:, idempotency_key:)
         client.delete(
           "invoices/#{ERB::Util.url_encode(id)}",
@@ -39,6 +49,7 @@ module RafeloTrials
           id: row.fetch("id").to_s,
           number: row.fetch("number"),
           customer_name: customer.fetch("name"),
+          customer_email: row.fetch("customer_email"),
           status: row.fetch("status"),
           total_minor: row.fetch("total_minor"),
           currency: row.fetch("currency"),

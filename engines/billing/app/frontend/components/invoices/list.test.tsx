@@ -13,6 +13,7 @@ const invoice: InvoiceListRow = {
   id: "inv-1",
   number: "INV-1000",
   customerName: "Ada",
+  customerEmail: "customer.1@example.test",
   status: "draft",
   total: { minor: 1250, currency: "THB", exponent: 2 },
   issuedOn: "2026-11-12",
@@ -26,7 +27,14 @@ const englishLabels: InvoiceListLabels = {
   total: "Total",
   issuedOn: "Issue date",
   empty: "No invoices yet.",
-  statuses: { draft: "Draft", issued: "Issued", paid: "Paid", void: "Void" },
+  statuses: {
+    draft: "Draft",
+    issued: "Issued",
+    paid: "Paid",
+    void: "Void",
+    open: "Open",
+    cancelled: "Cancelled",
+  },
   actions: "Actions",
   delete: "Delete",
 };
@@ -38,7 +46,14 @@ const thaiLabels: InvoiceListLabels = {
   total: "ยอดรวม",
   issuedOn: "วันที่ออก",
   empty: "ยังไม่มีใบแจ้งหนี้",
-  statuses: { draft: "ฉบับร่าง", issued: "ออกแล้ว", paid: "ชำระแล้ว", void: "โมฆะ" },
+  statuses: {
+    draft: "ฉบับร่าง",
+    issued: "ออกแล้ว",
+    paid: "ชำระแล้ว",
+    void: "โมฆะ",
+    open: "เปิด",
+    cancelled: "ยกเลิก",
+  },
   actions: "จัดการ",
   delete: "ลบ",
 };
@@ -62,16 +77,21 @@ function renderList({
 }
 
 describe("InvoicesList", () => {
-  it("renders the invoice number, customer name, status, total and issue date", () => {
+  it("renders the invoice number, customer name and email, status, total and issue date", () => {
     renderList();
 
     expect(screen.getByTestId("billing.invoices.index.list")).toBeVisible();
     expect(screen.getByTestId("billing.invoices.index.row.inv-1.number")).toHaveTextContent(
       "INV-1000",
     );
-    expect(screen.getByTestId("billing.invoices.index.row.inv-1.customer")).toHaveTextContent(
-      "Ada",
-    );
+    const customer = screen.getByTestId("billing.invoices.index.row.inv-1.customer");
+    const email = screen.getByTestId("billing.invoices.index.row.inv-1.customer_email");
+    expect(customer).toHaveTextContent("Ada");
+    expect(email).toHaveTextContent("customer.1@example.test");
+    expect(email).toHaveClass("text-sm", "text-muted-foreground");
+    expect(email.tagName).toBe("SPAN");
+    expect(email.closest("a")).toBeNull();
+    expect(email.previousElementSibling).toHaveTextContent("Ada");
     expect(screen.getByTestId("billing.invoices.index.row.inv-1.status")).toHaveTextContent(
       "Draft",
     );
@@ -81,6 +101,21 @@ describe("InvoicesList", () => {
     expect(screen.getByTestId("billing.invoices.index.row.inv-1.issued-on")).toHaveTextContent(
       formatDate("2026-11-12", "en", "Asia/Bangkok"),
     );
+  });
+
+  it("renders the open status label", () => {
+    render(
+      <I18nProvider locale="en" timeZone="Asia/Bangkok">
+        <InvoicesList
+          items={[{ ...invoice, id: "inv-2", status: "open" }]}
+          labels={englishLabels}
+          canDelete={false}
+          onDelete={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByTestId("billing.invoices.index.row.inv-2.status")).toHaveTextContent("Open");
   });
 
   it("shows the Buddhist Era year and translated labels in Thai", () => {
