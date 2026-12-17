@@ -5,4 +5,5 @@ export type InvoiceItem = {
   status: "draft" | "issued" | "paid" | "void";
   total: { minor: number; currency: string; exponent: number };
   issuedOn: string;
+  deleteHref: string;
 };

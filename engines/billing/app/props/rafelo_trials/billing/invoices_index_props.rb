@@ -3,6 +3,9 @@
 module RafeloTrials
   module Billing
     class InvoicesIndexProps < Rafelo::Core::PageProps
+      policy_class RafeloTrials::Billing::InvoicePolicy
+      capability RafeloTrials::Billing::Permissions::INVOICE_DELETE, :destroy?
+
       def initialize(context:, page:, query:)
         super(context: context)
         @page = page
@@ -15,7 +18,7 @@ module RafeloTrials
             items: @page.items.map { |invoice| row(invoice) },
             indexHref: context.urls.route(:billing, :invoices)
           },
-          meta: {},
+          meta: { formToken: Rafelo::Core::FormToken.issue(session_id: @context.session_id) },
           query: @query.to_h,
           pagination: {
             kind: "offset",
@@ -24,7 +27,7 @@ module RafeloTrials
             total: @page.total,
             pageCount: (@page.total.to_f / @query.per_page).ceil
           },
-          can: {}
+          can: capabilities(RafeloTrials::Billing::Permissions::INVOICE_DELETE)
         }
       end
 
@@ -37,7 +40,8 @@ module RafeloTrials
           customer_name: invoice.customer_name,
           status: invoice.status,
           total: Rafelo::Core::Money.wire(invoice.total_minor, invoice.currency),
-          issued_on: invoice.issued_on
+          issued_on: invoice.issued_on,
+          delete_href: context.urls.route(:billing, :invoice, id: invoice.id)
         }
       end
     end

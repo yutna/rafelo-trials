@@ -5,6 +5,7 @@ export type InvoiceListRow = {
   status: string;
   total: { minor: number; currency: string; exponent: number };
   issuedOn: string;
+  deleteHref: string;
 };
 
 export type InvoiceListLabels = {
@@ -15,4 +16,6 @@ export type InvoiceListLabels = {
   issuedOn: string;
   empty: string;
   statuses: Record<string, string>;
+  actions: string;
+  delete: string;
 };
