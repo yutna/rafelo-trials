@@ -9,7 +9,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 const emptyProps = {
   items: [],
   indexHref: "/en/billing/invoices",
+  newInvoiceHref: "/en/billing/invoices/new",
   pagination: null,
+  can: { "invoice.create": { allowed: false, reason: "forbidden" } },
 };
 
 async function renderEmptyScreen(locale: "en" | "th") {

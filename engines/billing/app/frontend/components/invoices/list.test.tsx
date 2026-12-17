@@ -25,7 +25,14 @@ const englishLabels: InvoiceListLabels = {
   total: "Total",
   issuedOn: "Issue date",
   empty: "No invoices yet.",
-  statuses: { draft: "Draft", issued: "Issued", paid: "Paid", void: "Void" },
+  statuses: {
+    draft: "Draft",
+    issued: "Issued",
+    paid: "Paid",
+    void: "Void",
+    open: "Open",
+    cancelled: "Cancelled",
+  },
 };
 
 function renderList(locale = "en", labels = englishLabels) {
@@ -63,6 +70,19 @@ describe("InvoicesList", () => {
     );
   });
 
+  it("renders the open status label", () => {
+    render(
+      <I18nProvider locale="en" timeZone="Asia/Bangkok">
+        <InvoicesList
+          items={[{ ...invoice, id: "inv-2", status: "open" }]}
+          labels={englishLabels}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByTestId("billing.invoices.index.row.inv-2.status")).toHaveTextContent("Open");
+  });
+
   it("shows the Buddhist Era year and translated labels in Thai", () => {
     renderList("th", {
       number: "เลขที่ใบแจ้งหนี้",
@@ -71,7 +91,14 @@ describe("InvoicesList", () => {
       total: "ยอดรวม",
       issuedOn: "วันที่ออก",
       empty: "ยังไม่มีใบแจ้งหนี้",
-      statuses: { draft: "ฉบับร่าง", issued: "ออกแล้ว", paid: "ชำระแล้ว", void: "โมฆะ" },
+      statuses: {
+        draft: "ฉบับร่าง",
+        issued: "ออกแล้ว",
+        paid: "ชำระแล้ว",
+        void: "โมฆะ",
+        open: "เปิด",
+        cancelled: "ยกเลิก",
+      },
     });
 
     expect(screen.getByTestId("billing.invoices.index.row.inv-1.status")).toHaveTextContent(
