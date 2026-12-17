@@ -46,8 +46,6 @@ describe("InvoicesIndexScreen", () => {
   it("shows the Thai empty message from the catalog", async () => {
     await renderEmptyScreen("th");
 
-    expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent(
-      "ยังไม่มีใบแจ้งหนี้",
-    );
+    expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent("ยังไม่มีใบแจ้งหนี้");
   });
 });
