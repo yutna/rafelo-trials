@@ -4,6 +4,9 @@ en:
       title: "Billing"
     invoices:
       title: "Invoices"
+      new: "New invoice"
+      save: "Save"
+      created: "Invoice %{number} created."
       empty: "No invoices yet."
       number: "Number"
       customer: "Customer"
@@ -13,7 +16,9 @@ en:
       statuses:
         draft: "Draft"
         issued: "Issued"
+        open: "Open"
         paid: "Paid"
+        cancelled: "Cancelled"
         void: "Void"
       pagination: "Pagination"
       previous: "Previous"

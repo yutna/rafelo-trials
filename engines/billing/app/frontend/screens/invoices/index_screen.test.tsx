@@ -11,7 +11,19 @@ async function renderEmptyScreen(locale: "en" | "th") {
   await i18next.changeLanguage(locale);
   render(
     <I18nProvider locale={locale} timeZone={locale === "th" ? "Asia/Bangkok" : "UTC"}>
-      <InvoicesIndexScreen items={[]} indexHref={`/${locale}/billing/invoices`} pagination={null} />
+      <InvoicesIndexScreen
+        items={[]}
+        indexHref={`/${locale}/billing/invoices`}
+        newHref={`/${locale}/billing/invoices/new`}
+        pagination={null}
+        query={{ page: 1, perPage: 25, sort: null, direction: "asc", filters: {} }}
+        can={{
+          "invoice.create": { allowed: false, reason: null },
+          "invoice.delete": { allowed: false, reason: null },
+        }}
+        meta={{ formToken: "token" }}
+        errors={{}}
+      />
     </I18nProvider>,
   );
 }

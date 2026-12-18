@@ -5,10 +5,15 @@ RSpec.describe "billing/invoices", type: :request do
   let(:grants) { [ "billing:invoice:read", "billing:invoice:delete" ] }
   let(:headers) { auth_headers(grants: grants) }
   let(:read_headers) { auth_headers(grants: [ "billing:invoice:read" ]) }
+  let(:create_headers) { auth_headers(grants: grants + [ "billing:invoice:create" ]) }
   let(:fixture_path) do
     Rails.root.join("engines/billing/spec/fixtures/upstream/api/invoices/index.json")
   end
   let(:fixture) { JSON.parse(fixture_path.read) }
+  let(:create_fixture_path) do
+    Rails.root.join("engines/billing/spec/fixtures/upstream/api/invoices/create.json")
+  end
+  let(:create_fixture) { JSON.parse(create_fixture_path.read) }
 
   def stub_invoices(body: fixture)
     stub_request(:get, "#{upstream_base_url}/invoices")
@@ -16,10 +21,24 @@ RSpec.describe "billing/invoices", type: :request do
       .to_return(status: 200, body: body.to_json, headers: { "Content-Type" => "application/json" })
   end
 
+  def stub_create_invoice(status: 201, body: create_fixture)
+    stub_request(:post, "#{upstream_base_url}/invoices")
+      .to_return(status: status, body: body.to_json, headers: { "Content-Type" => "application/json" })
+  end
+
   def form_token
     get "/en/billing/invoices", headers: headers
     expect(response).to have_http_status(:ok)
     PageMatchers.page_of(response).dig("props", "meta", "formToken")
+  end
+
+  def new_form_token(headers)
+    get "/en/billing/invoices/new", headers: headers
+    PageMatchers.page_of(response).dig("props", "meta", "formToken")
+  end
+
+  def create_params(token)
+    { customerName: "Ada", status: "open", total: "125.50", token: token }
   end
 
   it "renders the index page contract at the maximum page size" do
@@ -51,6 +70,7 @@ RSpec.describe "billing/invoices", type: :request do
     )
     expect(props.dig("meta", "formToken")).to be_present
     expect(props.dig("can", "invoice.delete", "allowed")).to be(true)
+    expect(props.dig("can", "invoice.create", "allowed")).to be(false)
   end
 
   it "offers no delete capability to a read-only viewer" do
@@ -60,6 +80,20 @@ RSpec.describe "billing/invoices", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(PageMatchers.page_of(response).dig("props", "can", "invoice.delete", "allowed")).to be(false)
+  end
+
+  it "offers the new invoice link only to a viewer with billing:invoice:create" do
+    stub_invoices(body: { "items" => [], "pagination" => { "total" => 0 } })
+
+    get "/en/billing/invoices", headers: read_headers
+    props = PageMatchers.page_of(response).fetch("props")
+    expect(props.dig("data", "newHref")).to eq("/en/billing/invoices/new")
+    expect(props.dig("can", "invoice.create", "allowed")).to be(false)
+
+    get "/en/billing/invoices", headers: create_headers
+    props = PageMatchers.page_of(response).fetch("props")
+    expect(props.dig("data", "newHref")).to eq("/en/billing/invoices/new")
+    expect(props.dig("can", "invoice.create", "allowed")).to be(true)
   end
 
   it "renders the invoice list in Thai while keeping Gregorian wire dates" do
@@ -101,6 +135,133 @@ RSpec.describe "billing/invoices", type: :request do
 
     expect(response).to have_http_status(:forbidden)
     expect(a_request(:get, "#{upstream_base_url}/invoices")).not_to have_been_made
+  end
+
+  it "renders the new invoice page contract with a form token" do
+    expect {
+      get "/en/billing/invoices/new", headers: create_headers
+    }.to within_budgets("billing/invoices/new")
+
+    expect(response).to have_http_status(:ok)
+    expect(PageMatchers.page_of(response).fetch("component")).to eq("billing/invoices/new")
+    expect(response).to match_page_schema("billing/invoices/new")
+    expect(response).to be_within_props_budget("billing/invoices/new")
+    expect(response).to have_resolvable_hrefs("billing/invoices/new")
+    expect(response).to match_policy_capabilities("billing/invoices/new")
+
+    props = PageMatchers.page_of(response).fetch("props")
+    expect(props.dig("meta", "formToken")).to be_present
+    expect(props.dig("data", "createHref")).to eq("/en/billing/invoices")
+    expect(props.dig("data", "indexHref")).to eq("/en/billing/invoices")
+  end
+
+  it "creates an invoice through the gateway, redirects to the list, and replays without a second call" do
+    token = new_form_token(create_headers)
+    stub_create_invoice
+
+    post "/en/billing/invoices", params: create_params(token), headers: create_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to end_with("/en/billing/invoices")
+    expect(flash[:notice]).to eq("Invoice INV-1101 created.")
+    expect(Rafelo::Core::IdempotencyKey.count).to eq(1)
+    expect(
+      a_request(:post, "#{upstream_base_url}/invoices")
+        .with(body: { customer_name: "Ada", status: "open", total_minor: 12_550, currency: "THB" }.to_json)
+    ).to have_been_made.once
+    event = Rafelo::Core::AuditEvent.where(event: "write", outcome: "success").last
+    expect(event.resource).to eq("rafelo_trials/billing/invoices")
+    expect(event.action).to eq("create")
+    expect(event.upstream_id).to eq("inv-101")
+
+    post "/en/billing/invoices", params: create_params(token), headers: create_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to end_with("/en/billing/invoices")
+    expect(a_request(:post, "#{upstream_base_url}/invoices")).to have_been_made.once
+  end
+
+  it "redirects back with translated errors next to the fields when the form is invalid" do
+    post "/en/billing/invoices",
+         params: { customerName: "", status: "bogus", total: "not-a-total", token: "bad-token" },
+         headers: create_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to end_with("/en/billing/invoices/new")
+    expect(a_request(:post, "#{upstream_base_url}/invoices")).not_to have_been_made
+
+    follow_redirect(create_headers.fetch("Cookie"))
+
+    expect(response).to have_http_status(:ok)
+    errors = PageMatchers.page_of(response).dig("props", "errors")
+    expect(errors).to include(
+      "customerName" => "can't be blank",
+      "status" => "is not valid",
+      "total" => "is not valid"
+    )
+  end
+
+  it "renders translated validation errors in Thai" do
+    get "/th/billing/invoices/new", headers: create_headers
+    token = PageMatchers.page_of(response).dig("props", "meta", "formToken")
+
+    post "/th/billing/invoices",
+         params: { customerName: "", status: "bogus", total: "", token: token },
+         headers: create_headers
+    follow_redirect(create_headers.fetch("Cookie"))
+
+    errors = PageMatchers.page_of(response).dig("props", "errors")
+    expect(errors).to include(
+      "customerName" => "ห้ามเว้นว่าง",
+      "status" => "ไม่ถูกต้อง",
+      "total" => "ห้ามเว้นว่าง"
+    )
+  end
+
+  it "redirects back with translated upstream field errors" do
+    token = new_form_token(create_headers)
+    stub_create_invoice(
+      status: 422,
+      body: { "errors" => { "customer_name" => [ "taken" ], "total_minor" => [ "invalid" ], "mystery" => [ "taken" ] } }
+    )
+
+    post "/en/billing/invoices", params: create_params(token), headers: create_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to end_with("/en/billing/invoices/new")
+    follow_redirect(create_headers.fetch("Cookie"))
+
+    errors = PageMatchers.page_of(response).dig("props", "errors")
+    expect(errors).to include(
+      "customerName" => "has already been taken",
+      "total" => "is not valid",
+      "base" => "has already been taken"
+    )
+  end
+
+  it "redirects back with a conflict message when the upstream answers 409" do
+    token = new_form_token(create_headers)
+    stub_create_invoice(status: 409, body: {})
+
+    post "/en/billing/invoices", params: create_params(token), headers: create_headers
+
+    expect(response).to have_http_status(:see_other)
+    expect(response.location).to end_with("/en/billing/invoices/new")
+    follow_redirect(create_headers.fetch("Cookie"))
+
+    expect(PageMatchers.page_of(response).dig("props", "errors", "base"))
+      .to eq("The record changed since you opened it.")
+  end
+
+  it "forbids a viewer without billing:invoice:create and calls no upstream" do
+    get "/en/billing/invoices/new", headers: read_headers
+    expect(response).to have_http_status(:forbidden)
+
+    post "/en/billing/invoices",
+         params: { customerName: "Ada", status: "open", total: "125.50", token: "bad-token" },
+         headers: read_headers
+    expect(response).to have_http_status(:forbidden)
+    expect(a_request(:post, "#{upstream_base_url}/invoices")).not_to have_been_made
   end
 
   it "deletes an invoice, returns to the list with its query and shows a notice" do

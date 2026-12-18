@@ -1,4 +1,4 @@
-export type InvoiceStatus = "draft" | "issued" | "paid" | "void";
+export type InvoiceStatus = "draft" | "issued" | "open" | "paid" | "cancelled" | "void";
 
 export type InvoiceListRow = {
   id: string;

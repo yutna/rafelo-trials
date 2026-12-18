@@ -7,7 +7,7 @@ const invoiceSchema = z.object({
   number: z.string(),
   customerName: z.string(),
   customerEmail: z.string(),
-  status: z.enum(["draft", "issued", "paid", "void"]),
+  status: z.enum(["draft", "issued", "open", "paid", "cancelled", "void"]),
   total: moneySchema,
   issuedOn: z.iso.date(),
   deleteHref: hrefSchema,
@@ -17,6 +17,7 @@ export const pageSchema = definePage({
   data: z.object({
     items: z.array(invoiceSchema),
     indexHref: hrefSchema,
+    newHref: hrefSchema,
   }),
   query: z.object({
     page: z.number().int(),
@@ -27,5 +28,5 @@ export const pageSchema = definePage({
     cursor: z.string().nullable(),
   }),
   meta: z.object({ formToken: z.string() }),
-  can: ["invoice.delete"] as const,
+  can: ["invoice.create", "invoice.delete"] as const,
 });
