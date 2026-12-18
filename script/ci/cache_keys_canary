@@ -1,0 +1,1990 @@
+#!/usr/bin/env bash
+# TS-07: the cache-key check fails on each shard of its input class and passes
+# on the legal counterpart, at a real path, with the repository's own scripts.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+cases=0
+fail() {
+  echo "cache_keys_canary: $1" >&2
+  exit 1
+}
+
+workflow() {
+  local dir="$1" body="$2"
+  mkdir -p "$dir/.github/workflows"
+  printf '%s\n' "$body" > "$dir/.github/workflows/ci.yml"
+  cases=$((cases + 1))
+}
+
+cache() {
+  cat <<YAML
+      - name: Cache $1
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: $2
+          key: $3
+          restore-keys: |
+            $4
+YAML
+}
+
+# 1. An empty root fails.
+empty="$work/empty"
+mkdir -p "$empty"
+if "$root/script/ci/cache_keys" --root "$empty" >/dev/null 2>&1; then
+  fail "an empty root passed"
+fi
+cases=$((cases + 1))
+
+# 2. A workflow with no cache step fails (it checked nothing).
+none="$work/none"
+workflow "$none" "name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hi"
+if "$root/script/ci/cache_keys" --root "$none" >/dev/null 2>&1; then
+  fail "a workflow without a cache step passed"
+fi
+
+# 3. A key without hashFiles() fails.
+plain="$work/plain"
+workflow "$plain" "name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+$(cache plain tmp/cache plain-key plain-)
+"
+if plainout=$("$root/script/ci/cache_keys" --root "$plain" 2>&1); then
+  fail "a key without hashFiles passed"
+fi
+printf '%s\n' "$plainout" | grep -q "must use hashFiles()" || fail "a key without hashFiles passed for another reason"
+
+# 4. A key that hashes no dependency lock fails.
+nolock="$work/nolock"
+workflow "$nolock" "name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+$(cache nolock tmp/cache 'key-\${{ runner.os }}-\${{ hashFiles('"'"'README.md'"'"') }}' 'key-\${{ runner.os }}-\${{ hashFiles('"'"'README.md'"'"') }}-')
+"
+if nolockout=$("$root/script/ci/cache_keys" --root "$nolock" 2>&1); then
+  fail "a key without a dependency lock passed"
+fi
+printf '%s\n' "$nolockout" | grep -q "must hash a dependency lock" || fail "a key without a dependency lock passed for another reason"
+
+# 4a. hashFiles() as literal text, outside a ${{ }} expression, does not
+#     count: GitHub never evaluates it and the cache never invalidates.
+literalhash="$work/literal-hash"
+workflow "$literalhash" "name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+$(cache literalhash tmp/cache 'gems-\${{ runner.os }}-hashFiles('"'"'Gemfile.lock'"'"')' 'gems-\${{ runner.os }}-hashFiles('"'"'Gemfile.lock'"'"')-')
+"
+if literalhashout=$("$root/script/ci/cache_keys" --root "$literalhash" 2>&1); then
+  fail "a literal hashFiles() text passed"
+fi
+printf '%s\n' "$literalhashout" | grep -q "must use hashFiles()" || fail "a literal hashFiles() text failed for another reason"
+
+# 4a2. runner.os as literal text, outside a ${{ }} expression, does not count:
+#     the key does not separate the OS.
+literalos="$work/literal-os"
+workflow "$literalos" "name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+$(cache literalos tmp/cache 'gems-runner.os-\${{ hashFiles('"'"'Gemfile.lock'"'"') }}' 'gems-runner.os-\${{ hashFiles('"'"'Gemfile.lock'"'"') }}-')
+"
+if literalosout=$("$root/script/ci/cache_keys" --root "$literalos" 2>&1); then
+  fail "a literal runner.os text passed"
+fi
+printf '%s\n' "$literalosout" | grep -q "must include an OS dimension" || fail "a literal runner.os text failed for another reason"
+
+# 4b. A lock named beside hashFiles() instead of inside it fails: the cache
+#     would never invalidate when the lock changes.
+literal="$work/literal"
+workflow "$literal" "name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+$(cache literal tmp/cache 'key-\${{ runner.os }}-\${{ hashFiles('"'"'README.md'"'"') }}-Gemfile.lock' 'key-\${{ runner.os }}-\${{ hashFiles('"'"'README.md'"'"') }}-')
+"
+if literalout=$("$root/script/ci/cache_keys" --root "$literal" 2>&1); then
+  fail "a literal lock name outside hashFiles passed"
+fi
+printf '%s\n' "$literalout" | grep -q "must hash a dependency lock" || fail "a literal lock name outside hashFiles passed for another reason"
+cases=$((cases + 1))
+
+# 4c. A lock hashed in a second hashFiles() call passes.
+second="$work/second"
+workflow "$second" "name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+$(cache second tmp/cache 'key-\${{ runner.os }}-\${{ hashFiles('"'"'tsconfig.json'"'"') }}-\${{ hashFiles('"'"'package-lock.json'"'"') }}' 'key-\${{ runner.os }}-\${{ hashFiles('"'"'tsconfig.json'"'"') }}-')
+"
+if ! "$root/script/ci/cache_keys" --root "$second" >/dev/null 2>&1; then
+  fail "a lock in a second hashFiles failed"
+fi
+cases=$((cases + 1))
+
+# 4d. A hashFiles() in an env variable the key does not reference does not
+#     satisfy the key's own hash.
+unrelated="$work/unrelated"
+mkdir -p "$unrelated/.github/workflows"
+cat > "$unrelated/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      UNRELATED_HASH: ${{ hashFiles('Gemfile.lock') }}
+    steps:
+      - name: Cache unrelated
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}
+          restore-keys: |
+            key-${{ runner.os }}-
+YAML
+if unrelatedout=$("$root/script/ci/cache_keys" --root "$unrelated" 2>&1); then
+  fail "a key that referenced no hashFiles passed"
+fi
+printf '%s\n' "$unrelatedout" | grep -q "must use hashFiles()" || fail "a key that referenced no hashFiles passed for another reason"
+cases=$((cases + 1))
+
+# 4e. An env-held hash the key references passes.
+envheld="$work/envheld"
+mkdir -p "$envheld/.github/workflows"
+cat > "$envheld/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache envheld
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          GEMS_HASH: ${{ hashFiles('Gemfile.lock') }}
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ env.GEMS_HASH }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ env.GEMS_HASH }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$envheld" >/dev/null 2>&1; then
+  fail "an env-held hash the key referenced failed"
+fi
+cases=$((cases + 1))
+
+# 4f. A key without an OS dimension fails (cross-OS collision).
+noos="$work/noos"
+workflow "$noos" "name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+$(cache noos tmp/cache 'key-\${{ hashFiles('"'"'Gemfile.lock'"'"') }}' 'key-\${{ hashFiles('"'"'Gemfile.lock'"'"') }}-')
+"
+if noosout=$("$root/script/ci/cache_keys" --root "$noos" 2>&1); then
+  fail "a key without an OS dimension passed"
+fi
+printf '%s\n' "$noosout" | grep -q "must include an OS dimension" || fail "a key without an OS dimension passed for another reason"
+cases=$((cases + 1))
+
+# 4f2. matrix.os is a valid OS dimension: a per-OS matrix must not be rejected.
+matrixos="$work/matrix-os"
+mkdir -p "$matrixos/.github/workflows"
+cat > "$matrixos/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Cache matrix
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$matrixos" >/dev/null 2>&1; then
+  fail "a matrix.os key failed"
+fi
+cases=$((cases + 1))
+
+# 4f3. An env-held key that composes runner.os and the hash passes.
+envkey="$work/env-key"
+mkdir -p "$envkey/.github/workflows"
+cat > "$envkey/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache envkey
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          CACHE_KEY: ${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+        with:
+          path: node_modules
+          key: ${{ env.CACHE_KEY }}
+          restore-keys: |
+            ${{ env.CACHE_KEY }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$envkey" >/dev/null 2>&1; then
+  fail "an env-composed key failed"
+fi
+cases=$((cases + 1))
+
+# 4f4. A backup lock name is not the lock: hashing it never invalidates when
+#      the real lock changes.
+backup="$work/backup"
+mkdir -p "$backup/.github/workflows"
+cat > "$backup/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache backup
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock.bak') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('Gemfile.lock.bak') }}-
+YAML
+if backupout=$("$root/script/ci/cache_keys" --root "$backup" 2>&1); then
+  fail "a backup lock name passed"
+fi
+printf '%s\n' "$backupout" | grep -q "must hash a dependency lock" || fail "a backup lock name passed for another reason"
+printf '%s\n' "$backupout" | grep -q "basename must be the lock itself" || fail "the backup lock error does not name the basename rule"
+printf '%s\n' "$backupout" | grep -q "WF-07, TS-09" || fail "the backup lock error does not name the rule"
+cases=$((cases + 1))
+
+# 4f5. A key can read a literal workflow-level env value: the env context
+#      merges workflow, job, and step values at the step scope.
+workflowenv="$work/workflow-env"
+mkdir -p "$workflowenv/.github/workflows"
+cat > "$workflowenv/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+env:
+  PREFIX: key
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache workflow env
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ env.PREFIX }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            ${{ env.PREFIX }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$workflowenv" >/dev/null 2>&1; then
+  fail "a workflow-level env prefix key failed"
+fi
+cases=$((cases + 1))
+
+# 4f6. A step key reads the job-level value (the job overrides workflow), and
+#      the step still supplies the hash and OS itself.
+envoverride="$work/env-override"
+mkdir -p "$envoverride/.github/workflows"
+cat > "$envoverride/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+env:
+  PREFIX: workflow
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      PREFIX: job
+    steps:
+      - name: Cache job env override
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ env.PREFIX }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            ${{ env.PREFIX }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$envoverride" >/dev/null 2>&1; then
+  fail "a job-level env value read from a step failed"
+fi
+cases=$((cases + 1))
+
+# 4f7. The step-level value overrides the job and workflow values.
+stepoverride="$work/step-override"
+mkdir -p "$stepoverride/.github/workflows"
+cat > "$stepoverride/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+env:
+  PREFIX: workflow
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      PREFIX: job
+    steps:
+      - name: Cache step env override
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          PREFIX: step
+        with:
+          path: tmp/cache
+          key: ${{ env.PREFIX }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            ${{ env.PREFIX }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$stepoverride" >/dev/null 2>&1; then
+  fail "a step-level env value that overrode the job value failed"
+fi
+cases=$((cases + 1))
+
+# 4g. A restore key that drops the key's hash fails: it can restore a cache
+#     built for different dependencies.
+loose="$work/loose"
+workflow "$loose" "name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+$(cache loose tmp/cache 'key-\${{ runner.os }}-\${{ hashFiles('"'"'Gemfile.lock'"'"') }}' 'key-\${{ runner.os }}-')
+"
+if looseout=$("$root/script/ci/cache_keys" --root "$loose" 2>&1); then
+  fail "a restore key without the key's hash passed"
+fi
+printf '%s\n' "$looseout" | grep -q "must carry the key's hash" || fail "a restore key without the key's hash passed for another reason"
+cases=$((cases + 1))
+
+# 4h. A composite action's cache step is checked too. The workflow carries a
+#     legal cache step so the scan reaches the action; removing the action scan
+#     would let this fixture pass.
+action="$work/action"
+mkdir -p "$action/.github/actions/deps" "$action/.github/workflows"
+cat > "$action/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache deps
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: deps-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            deps-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+cat > "$action/.github/actions/deps/action.yml" <<'YAML'
+name: deps
+runs:
+  using: composite
+  steps:
+    - name: Cache deps
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: tmp/cache
+        key: deps-${{ runner.os }}
+        restore-keys: |
+          deps-${{ runner.os }}-
+YAML
+if actionout=$("$root/script/ci/cache_keys" --root "$action" 2>&1); then
+  fail "a composite action cache without a lock passed"
+fi
+printf '%s\n' "$actionout" | grep -q "must use hashFiles()" || fail "a composite action cache without a lock passed for another reason"
+cases=$((cases + 1))
+
+# 4h2. The legal counterpart: a valid composite action cache step passes, so a
+#      guard that rejects every composite action cannot pass 4h.
+actionok="$work/action-ok"
+mkdir -p "$actionok/.github/actions/deps" "$actionok/.github/workflows"
+cat > "$actionok/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache deps
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: deps-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            deps-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+cat > "$actionok/.github/actions/deps/action.yml" <<'YAML'
+name: deps
+runs:
+  using: composite
+  steps:
+    - name: Cache deps
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: tmp/cache
+        key: deps-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+        restore-keys: |
+          deps-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$actionok" >/dev/null 2>&1; then
+  fail "a legal composite action cache failed"
+fi
+cases=$((cases + 1))
+
+# 4i. The official split restore/save pair passes: a save step has no
+#     restore-keys input, so only restore steps carry that requirement.
+split="$work/split"
+mkdir -p "$split/.github/workflows"
+cat > "$split/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore gems
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+      - name: Save gems
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+YAML
+if ! "$root/script/ci/cache_keys" --root "$split" >/dev/null 2>&1; then
+  fail "the official split restore/save pair failed"
+fi
+cases=$((cases + 1))
+
+# 4j. A save step is still checked for the lock: the restore-key exemption
+#     must not exempt the hash.
+savelock="$work/save-lock"
+mkdir -p "$savelock/.github/workflows"
+cat > "$savelock/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Save without a lock
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: gems-${{ runner.os }}-plain
+YAML
+if savelockout=$("$root/script/ci/cache_keys" --root "$savelock" 2>&1); then
+  fail "a save step without a lock passed"
+fi
+printf '%s\n' "$savelockout" | grep -q "must use hashFiles()" || fail "a save step without a lock failed for another reason"
+cases=$((cases + 1))
+
+# 4k. A literal OS inside a workflow-level env value does not count: only the
+#     env value's ${{ }} expressions count.
+envliteralos="$work/env-literal-os"
+mkdir -p "$envliteralos/.github/workflows"
+cat > "$envliteralos/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache env literal OS
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          CACHE_KEY: runner.os-${{ hashFiles('Gemfile.lock') }}
+        with:
+          path: tmp/cache
+          key: ${{ env.CACHE_KEY }}
+          restore-keys: |
+            ${{ env.CACHE_KEY }}-
+YAML
+if envliteralosout=$("$root/script/ci/cache_keys" --root "$envliteralos" 2>&1); then
+  fail "a literal OS inside an env value passed"
+fi
+printf '%s\n' "$envliteralosout" | grep -q "must include an OS dimension" || fail "a literal OS inside an env value failed for another reason"
+cases=$((cases + 1))
+
+# 4l. A literal hash inside a step-level env value does not count either.
+envliteralhash="$work/env-literal-hash"
+mkdir -p "$envliteralhash/.github/workflows"
+cat > "$envliteralhash/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache env literal hash
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          GEMS_HASH: hashFiles('Gemfile.lock')
+        with:
+          path: tmp/cache
+          key: ${{ env.GEMS_HASH }}-${{ runner.os }}
+          restore-keys: |
+            ${{ env.GEMS_HASH }}-${{ runner.os }}-
+YAML
+if envliteralhashout=$("$root/script/ci/cache_keys" --root "$envliteralhash" 2>&1); then
+  fail "a literal hash inside an env value passed"
+fi
+printf '%s\n' "$envliteralhashout" | grep -q "must use hashFiles()" || fail "a literal hash inside an env value failed for another reason"
+cases=$((cases + 1))
+
+# 4m. The official split pattern saves the restore step's output key; the
+#     save step is checked against the restore step's key.
+splitoutput="$work/split-output"
+mkdir -p "$splitoutput/.github/workflows"
+cat > "$splitoutput/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore gems
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+      - name: Save gems
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ steps.restore.outputs.cache-primary-key }}
+YAML
+if ! "$root/script/ci/cache_keys" --root "$splitoutput" >/dev/null 2>&1; then
+  fail "the official split save output key failed"
+fi
+cases=$((cases + 1))
+
+# 4n. A save step that references a non-cache step's output fails.
+splitbad="$work/split-bad"
+mkdir -p "$splitbad/.github/workflows"
+cat > "$splitbad/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build
+        id: build
+        run: echo hi
+      - name: Save gems
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ steps.build.outputs.cache-primary-key }}
+YAML
+if splitbadout=$("$root/script/ci/cache_keys" --root "$splitbad" 2>&1); then
+  fail "a save step referencing a non-cache step passed"
+fi
+printf '%s\n' "$splitbadout" | grep -q "cache restore step" || fail "a save step referencing a non-cache step failed for another reason"
+cases=$((cases + 1))
+
+# 4o. The split output key is evaluated in the restore step's env: a
+#     step-level hash on the restore step still passes the save step.
+splitstepenv="$work/split-step-env"
+mkdir -p "$splitstepenv/.github/workflows"
+cat > "$splitstepenv/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore gems
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          RESTORE_HASH: ${{ hashFiles('Gemfile.lock') }}
+        with:
+          path: tmp/cache
+          key: gems-${{ runner.os }}-${{ env.RESTORE_HASH }}
+          restore-keys: |
+            gems-${{ runner.os }}-${{ env.RESTORE_HASH }}-
+      - name: Save gems
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ steps.restore.outputs.cache-primary-key }}
+YAML
+if ! "$root/script/ci/cache_keys" --root "$splitstepenv" >/dev/null 2>&1; then
+  fail "the split save output key with a restore step env failed"
+fi
+cases=$((cases + 1))
+
+# 4p. A save key that adds text to the restore output is a different key and
+#     must fail: the cache would never be restored.
+splitextra="$work/split-extra"
+mkdir -p "$splitextra/.github/workflows"
+cat > "$splitextra/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore gems
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+      - name: Save gems
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ steps.restore.outputs.cache-primary-key }}-extra
+YAML
+if splitextraout=$("$root/script/ci/cache_keys" --root "$splitextra" 2>&1); then
+  fail "a save key with extra text after the restore output passed"
+fi
+printf '%s\n' "$splitextraout" | grep -q "exactly" || fail "a save key with extra text failed for another reason"
+cases=$((cases + 1))
+
+# 4q. The restore output as literal text, without ${{ }}, does not count.
+splitliteral="$work/split-literal"
+mkdir -p "$splitliteral/.github/workflows"
+cat > "$splitliteral/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore gems
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+      - name: Save gems
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: steps.restore.outputs.cache-primary-key
+YAML
+if splitliteralout=$("$root/script/ci/cache_keys" --root "$splitliteral" 2>&1); then
+  fail "a literal restore output passed"
+fi
+printf '%s\n' "$splitliteralout" | grep -q "exactly" || fail "a literal restore output failed for another reason"
+cases=$((cases + 1))
+
+# 4r. The source must be a restore step: a save step exports no output.
+splitsource="$work/split-source"
+mkdir -p "$splitsource/.github/workflows"
+cat > "$splitsource/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Save first
+        id: first
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+      - name: Save from a save
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ steps.first.outputs.cache-primary-key }}
+YAML
+if splitsourceout=$("$root/script/ci/cache_keys" --root "$splitsource" 2>&1); then
+  fail "a save step sourced from another save step passed"
+fi
+printf '%s\n' "$splitsourceout" | grep -q "cache restore step" || fail "a save step sourced from another save step failed for another reason"
+cases=$((cases + 1))
+
+# 4s. The source restore step must come before the save step.
+splitlater="$work/split-later"
+mkdir -p "$splitlater/.github/workflows"
+cat > "$splitlater/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Save gems
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ steps.restore.outputs.cache-primary-key }}
+      - name: Restore gems
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if splitlaterout=$("$root/script/ci/cache_keys" --root "$splitlater" 2>&1); then
+  fail "a save step sourced from a later restore step passed"
+fi
+printf '%s\n' "$splitlaterout" | grep -q "cache restore step" || fail "a save step sourced from a later restore step failed for another reason"
+cases=$((cases + 1))
+
+# 5. A cache without a restore key fails.
+norestore="$work/norestore"
+mkdir -p "$norestore/.github/workflows"
+cat > "$norestore/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+YAML
+if norestoreout=$("$root/script/ci/cache_keys" --root "$norestore" 2>&1); then
+  fail "a cache without restore-keys passed"
+fi
+printf '%s\n' "$norestoreout" | grep -q "fallback policy" || fail "a cache without restore-keys passed for another reason"
+cases=$((cases + 1))
+
+# 6. A cache without a path fails.
+nopath="$work/nopath"
+mkdir -p "$nopath/.github/workflows"
+cat > "$nopath/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if nopathout=$("$root/script/ci/cache_keys" --root "$nopath" 2>&1); then
+  fail "a cache without a path passed"
+fi
+printf '%s\n' "$nopathout" | grep -q "has no path" || fail "a cache without a path passed for another reason"
+cases=$((cases + 1))
+
+# 6a. A brace glob that names a root lock is a valid hashFiles() argument:
+#     splitting on commas would reject it (#1588).
+brace="$work/brace-lock"
+mkdir -p "$brace/.github/workflows"
+cat > "$brace/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('{Gemfile.lock,package-lock.json}') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('{Gemfile.lock,package-lock.json}') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$brace" >/dev/null 2>&1; then
+  fail "a brace-glob lock failed"
+fi
+cases=$((cases + 1))
+
+# 6b. A lock in a literal subdirectory is not the repository's dependency
+#     lock: the root lock can change without the vendor copy (#1588).
+vendored="$work/vendored-lock"
+mkdir -p "$vendored/.github/workflows"
+cat > "$vendored/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('vendor/Gemfile.lock') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('vendor/Gemfile.lock') }}-
+YAML
+if vendoredout=$("$root/script/ci/cache_keys" --root "$vendored" 2>&1); then
+  fail "a subdirectory lock passed"
+fi
+printf '%s\n' "$vendoredout" | grep -q "must hash a dependency lock" || fail "a subdirectory lock failed for another reason"
+cases=$((cases + 1))
+
+# 6c. A glob that can name the root lock is valid; a literal subdirectory is
+#     not (#1588).
+rootglob="$work/root-glob"
+mkdir -p "$rootglob/.github/workflows"
+cat > "$rootglob/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('**/Gemfile.lock') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('**/Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$rootglob" >/dev/null 2>&1; then
+  fail "a root-lock glob failed"
+fi
+cases=$((cases + 1))
+
+# 6d. A restore key must carry the key's OS dimension as well as its hash:
+#     the hash-first key prefix-restores a macOS cache on Linux (#1595).
+hashfirst="$work/hash-first"
+mkdir -p "$hashfirst/.github/workflows"
+cat > "$hashfirst/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: gems-${{ hashFiles('Gemfile.lock') }}-${{ runner.os }}
+          restore-keys: |
+            gems-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if hashfirstout=$("$root/script/ci/cache_keys" --root "$hashfirst" 2>&1); then
+  fail "a restore key without the OS dimension passed"
+fi
+printf '%s\n' "$hashfirstout" | grep -q "OS dimension" || fail "a restore key without the OS dimension failed for another reason"
+cases=$((cases + 1))
+
+# 6e. A restore key that carries the key's hash and OS dimension passes.
+hashos="$work/hash-os"
+mkdir -p "$hashos/.github/workflows"
+cat > "$hashos/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: gems-${{ hashFiles('Gemfile.lock') }}-${{ runner.os }}
+          restore-keys: |
+            gems-${{ hashFiles('Gemfile.lock') }}-${{ runner.os }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$hashos" >/dev/null 2>&1; then
+  fail "a restore key with the hash and OS dimension failed"
+fi
+cases=$((cases + 1))
+
+# 6f. An env cycle fails with a named message instead of collapsing one branch
+#     and passing on the other's hash and OS (#1610).
+cycle="$work/env-cycle"
+mkdir -p "$cycle/.github/workflows"
+cat > "$cycle/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          A: ${{ env.B }}
+          B: ${{ env.A }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+        with:
+          path: tmp/cache
+          key: ${{ env.A }}
+          restore-keys: |
+            ${{ env.A }}-
+YAML
+if cycleout=$("$root/script/ci/cache_keys" --root "$cycle" 2>&1); then
+  fail "an env cycle passed"
+fi
+printf '%s\n' "$cycleout" | grep -q "cycle" || fail "an env cycle failed for another reason"
+cases=$((cases + 1))
+
+# 6g. A quoted string that spells runner.os is not the OS context; only code
+#     outside quotes counts (#1613).
+quotedos="$work/quoted-os"
+mkdir -p "$quotedos/.github/workflows"
+cat > "$quotedos/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ 'runner.os' }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            key-${{ 'runner.os' }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if quotedosout=$("$root/script/ci/cache_keys" --root "$quotedos" 2>&1); then
+  fail "a quoted runner.os passed"
+fi
+printf '%s\n' "$quotedosout" | grep -q "must include an OS dimension" || fail "a quoted runner.os failed for another reason"
+cases=$((cases + 1))
+
+# 6h. An action whose name merely starts with actions/cache/save is not a
+#     cache save step: only the three exact names count (#1613).
+savefoo="$work/save-foo"
+mkdir -p "$savefoo/.github/workflows"
+cat > "$savefoo/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+      - name: Not a cache save
+        uses: actions/cache/savefoo@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ steps.restore.outputs.cache-primary-key }}
+YAML
+if ! "$root/script/ci/cache_keys" --root "$savefoo" >/dev/null 2>&1; then
+  fail "an actions/cache/savefoo step failed"
+fi
+cases=$((cases + 1))
+
+# 6i. An exact-key restore without restore-keys is rejected by the deliberate
+#     fallback policy, and the message names that policy (#1614).
+exactrestore="$work/exact-restore"
+mkdir -p "$exactrestore/.github/workflows"
+cat > "$exactrestore/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore gems
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: gems-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+YAML
+if exactrestoreout=$("$root/script/ci/cache_keys" --root "$exactrestore" 2>&1); then
+  fail "an exact-key restore without restore-keys passed"
+fi
+printf '%s\n' "$exactrestoreout" | grep -q "fallback policy" || fail "an exact-key restore failed for another reason"
+cases=$((cases + 1))
+
+# 6j. A direct save key that contains the literal text cache-primary-key is a
+#     valid key, not an attempted output reference (#1626).
+literalcachekey="$work/literal-cache-primary-key"
+mkdir -p "$literalcachekey/.github/workflows"
+cat > "$literalcachekey/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Save gems
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: cache-primary-key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+YAML
+if ! "$root/script/ci/cache_keys" --root "$literalcachekey" >/dev/null 2>&1; then
+  fail "a direct save key naming cache-primary-key failed"
+fi
+cases=$((cases + 1))
+
+# 6k. A documented format() expression that wraps the OS and the hash is a
+#     valid key; the guard reads the whole expression tree (#1861).
+formatkey="$work/format-key"
+mkdir -p "$formatkey/.github/workflows"
+cat > "$formatkey/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: k-${{ format('{0}-{1}', runner.os, hashFiles('Gemfile.lock')) }}
+          restore-keys: |
+            k-${{ format('{0}-{1}', runner.os, hashFiles('Gemfile.lock')) }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$formatkey" >/dev/null 2>&1; then
+  fail "a format() key failed"
+fi
+cases=$((cases + 1))
+
+# 6l. hashFiles(format(...)) evaluates to a root lock; the argument is read
+#     through the nested call (#1861).
+formatarg="$work/format-arg"
+mkdir -p "$formatarg/.github/workflows"
+cat > "$formatarg/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: k-${{ runner.os }}-${{ hashFiles(format('{0}', 'Gemfile.lock')) }}
+          restore-keys: |
+            k-${{ runner.os }}-${{ hashFiles(format('{0}', 'Gemfile.lock')) }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$formatarg" >/dev/null 2>&1; then
+  fail "a hashFiles(format(...)) key failed"
+fi
+cases=$((cases + 1))
+
+# 6m. An env value with the OS and hash is reached through format(): the
+#     nested env reference is resolved at the step scope (#1861).
+formatenv="$work/format-env"
+mkdir -p "$formatenv/.github/workflows"
+cat > "$formatenv/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          CACHE_KEY: ${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+        with:
+          path: tmp/cache
+          key: ${{ format('{0}', env.CACHE_KEY) }}
+          restore-keys: |
+            ${{ format('{0}', env.CACHE_KEY) }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$formatenv" >/dev/null 2>&1; then
+  fail "an env value through format() failed"
+fi
+cases=$((cases + 1))
+
+# 6n. A format() whose only string is not a lock does not satisfy the lock
+#     rule (#1861).
+formatother="$work/format-other"
+mkdir -p "$formatother/.github/workflows"
+cat > "$formatother/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: k-${{ runner.os }}-${{ hashFiles(format('{0}', 'README.md')) }}
+          restore-keys: |
+            k-${{ runner.os }}-${{ hashFiles(format('{0}', 'README.md')) }}-
+YAML
+if formatotherout=$("$root/script/ci/cache_keys" --root "$formatother" 2>&1); then
+  fail "a format() around a non-lock passed"
+fi
+printf '%s\n' "$formatotherout" | grep -q "must hash a dependency lock" || fail "a non-lock format() failed for another reason"
+cases=$((cases + 1))
+
+# 6o. An argument that format() never references does not contribute to the
+#     key: the hash argument is unused, so the key has no lock (#1871).
+formatunused="$work/format-unused"
+mkdir -p "$formatunused/.github/workflows"
+cat > "$formatunused/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: k-${{ format('{0}', runner.os, hashFiles('Gemfile.lock')) }}
+          restore-keys: |
+            k-${{ format('{0}', runner.os, hashFiles('Gemfile.lock')) }}-
+YAML
+if formatunusedout=$("$root/script/ci/cache_keys" --root "$formatunused" 2>&1); then
+  fail "an unreferenced format() hash passed"
+fi
+printf '%s\n' "$formatunusedout" | grep -q "must use hashFiles()" || fail "an unreferenced format() hash failed for another reason"
+cases=$((cases + 1))
+
+# 6p. hashFiles() needs a literal path: an env-held hash becomes the SHA text
+#     at runtime, so hashFiles(<sha>) matches no file and the key has no lock
+#     (#1871).
+formatenvhash="$work/format-env-hash"
+mkdir -p "$formatenvhash/.github/workflows"
+cat > "$formatenvhash/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      LOCK: ${{ hashFiles('Gemfile.lock') }}
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: k-${{ runner.os }}-${{ hashFiles(format('{0}', env.LOCK)) }}
+          restore-keys: |
+            k-${{ runner.os }}-${{ hashFiles(format('{0}', env.LOCK)) }}-
+YAML
+if formatenvhashout=$("$root/script/ci/cache_keys" --root "$formatenvhash" 2>&1); then
+  fail "an env-held hash inside hashFiles passed"
+fi
+printf '%s\n' "$formatenvhashout" | grep -q "must use hashFiles()" || fail "an env-held hash inside hashFiles failed for another reason"
+cases=$((cases + 1))
+
+# 6q. A two-level nested format() is read recursively: the inner format
+#     carries the OS and hash (#1871, #1873).
+formatdeep="$work/format-deep"
+mkdir -p "$formatdeep/.github/workflows"
+cat > "$formatdeep/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: k-${{ format('{0}', format('{0}-{1}', runner.os, hashFiles('Gemfile.lock'))) }}
+          restore-keys: |
+            k-${{ format('{0}', format('{0}-{1}', runner.os, hashFiles('Gemfile.lock'))) }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$formatdeep" >/dev/null 2>&1; then
+  fail "a two-level nested format() failed"
+fi
+cases=$((cases + 1))
+
+# 6r. A key hash through format() and a restore hash written directly are the
+#     same argument, so the restore key is valid (#1874).
+formatmixed="$work/format-mixed"
+mkdir -p "$formatmixed/.github/workflows"
+cat > "$formatmixed/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: k-${{ runner.os }}-${{ hashFiles(format('{0}', 'Gemfile.lock')) }}
+          restore-keys: |
+            k-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$formatmixed" >/dev/null 2>&1; then
+  fail "a mixed format()/direct restore hash failed"
+fi
+cases=$((cases + 1))
+
+# 6s. An out-of-range placeholder makes the format() unknown; it must not
+#     satisfy the lock rule (#1872).
+formatrange="$work/format-range"
+mkdir -p "$formatrange/.github/workflows"
+cat > "$formatrange/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: k-${{ runner.os }}-${{ hashFiles(format('{0}{9}', 'Gemfile.lock')) }}
+          restore-keys: |
+            k-${{ runner.os }}-${{ hashFiles(format('{0}{9}', 'Gemfile.lock')) }}-
+YAML
+if formatrangeout=$("$root/script/ci/cache_keys" --root "$formatrange" 2>&1); then
+  fail "an out-of-range format() placeholder passed"
+fi
+printf '%s\n' "$formatrangeout" | grep -q "must use hashFiles()" || fail "an out-of-range format() placeholder failed for another reason"
+cases=$((cases + 1))
+
+# 6t. Doubled braces are literal braces, not a placeholder: the result is a
+#     brace-wrapped name, not the lock (#1872).
+formatbraces="$work/format-braces"
+mkdir -p "$formatbraces/.github/workflows"
+cat > "$formatbraces/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache gems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: k-${{ runner.os }}-${{ hashFiles(format('{{0}}', 'Gemfile.lock')) }}
+          restore-keys: |
+            k-${{ runner.os }}-${{ hashFiles(format('{{0}}', 'Gemfile.lock')) }}-
+YAML
+if formatbracesout=$("$root/script/ci/cache_keys" --root "$formatbraces" 2>&1); then
+  fail "an escaped-brace format() lock passed"
+fi
+printf '%s\n' "$formatbracesout" | grep -q "must hash a dependency lock" || fail "an escaped-brace format() lock failed for another reason"
+cases=$((cases + 1))
+
+# 6u. A restore key that spells the same root lock as ./Gemfile.lock is the
+#     same file GitHub hashes; the path normalizes before comparison (F-02).
+dotrestore="$work/dot-restore"
+mkdir -p "$dotrestore/.github/workflows"
+cat > "$dotrestore/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache dot
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('./Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$dotrestore" >/dev/null 2>&1; then
+  fail "a ./Gemfile.lock restore key failed"
+fi
+cases=$((cases + 1))
+
+# 6v. A lock reached through a parent segment is still the root lock.
+dotdot="$work/dot-dot"
+mkdir -p "$dotdot/.github/workflows"
+cat > "$dotdot/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache dot dot
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('config/../Gemfile.lock') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$dotdot" >/dev/null 2>&1; then
+  fail "a config/../Gemfile.lock key failed"
+fi
+cases=$((cases + 1))
+
+# 6w. A restore key whose hash and OS are in the opposite order carries both
+#     but can never prefix-match the key (F-02).
+wrongorder="$work/wrong-order"
+mkdir -p "$wrongorder/.github/workflows"
+cat > "$wrongorder/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache wrong order
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            key-${{ hashFiles('Gemfile.lock') }}-${{ runner.os }}-
+YAML
+if wrongorderout=$("$root/script/ci/cache_keys" --root "$wrongorder" 2>&1); then
+  fail "a wrong-order restore key passed"
+fi
+printf '%s\n' "$wrongorderout" | grep -q "must keep the key's hash and OS order" || fail "a wrong-order restore key failed for another reason"
+cases=$((cases + 1))
+
+# 6x. contains() returns a boolean, not its argument's hash: the key output has
+#     no hash text (F-02 class).
+contains="$work/contains"
+mkdir -p "$contains/.github/workflows"
+cat > "$contains/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache contains
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ contains(hashFiles('Gemfile.lock'), 'x') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ contains(hashFiles('Gemfile.lock'), 'x') }}-
+YAML
+if containsout=$("$root/script/ci/cache_keys" --root "$contains" 2>&1); then
+  fail "a contains(hashFiles) key passed"
+fi
+printf '%s\n' "$containsout" | grep -q "must use hashFiles()" || fail "a contains(hashFiles) key failed for another reason"
+cases=$((cases + 1))
+
+# 6y. matrix.os is only an OS dimension when the job declares it; an empty
+#     value at runtime collides across OSes (F-03).
+nomatrix="$work/no-matrix"
+mkdir -p "$nomatrix/.github/workflows"
+cat > "$nomatrix/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache no matrix
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if nomatrixout=$("$root/script/ci/cache_keys" --root "$nomatrix" 2>&1); then
+  fail "a matrix.os key without a matrix passed"
+fi
+printf '%s\n' "$nomatrixout" | grep -q "must include an OS dimension" || fail "a matrix.os key without a matrix failed for another reason"
+cases=$((cases + 1))
+
+# 6z. The restore hash call must match the key's whole call: a one-argument
+#     restore cannot match a two-argument hash (F-R3-01).
+grouping="$work/grouping"
+mkdir -p "$grouping/.github/workflows"
+cat > "$grouping/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache grouping
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock', 'config/boot.rb') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if groupingout=$("$root/script/ci/cache_keys" --root "$grouping" 2>&1); then
+  fail "a one-argument restore for a two-argument hash passed"
+fi
+printf '%s\n' "$groupingout" | grep -q "must carry the key's hash" || fail "a one-argument restore for a two-argument hash failed for another reason"
+cases=$((cases + 1))
+
+# 6aa2. The same opaque hash argument in the key and restore is the same call;
+#        the token is not a literal path, so the key's known lock still counts.
+dynamicargs="$work/dynamic-args"
+mkdir -p "$dynamicargs/.github/workflows"
+cat > "$dynamicargs/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup
+        id: setup
+        run: echo "lock=Gemfile.lock" >> "$GITHUB_OUTPUT"
+      - name: Cache dynamic args
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock', steps.setup.outputs.lock) }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('Gemfile.lock', steps.setup.outputs.lock) }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$dynamicargs" >/dev/null 2>&1; then
+  fail "the same opaque hash argument in key and restore failed"
+fi
+cases=$((cases + 1))
+
+# 6aa3. A different opaque hash argument is a different call and cannot match.
+dynamicother="$work/dynamic-other"
+mkdir -p "$dynamicother/.github/workflows"
+cat > "$dynamicother/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup
+        id: setup
+        run: echo "lock=Gemfile.lock" >> "$GITHUB_OUTPUT"
+      - name: Cache dynamic other
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock', steps.setup.outputs.lock) }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('Gemfile.lock', steps.setup.outputs.other) }}-
+YAML
+if dynamicotherout=$("$root/script/ci/cache_keys" --root "$dynamicother" 2>&1); then
+  fail "a different opaque hash argument passed"
+fi
+printf '%s\n' "$dynamicotherout" | grep -q "must carry the key's hash" || fail "a different opaque hash argument failed for another reason"
+cases=$((cases + 1))
+
+# 6aa4. A literal restore cannot claim the hash of a literal + opaque call.
+dynamicbare="$work/dynamic-bare"
+mkdir -p "$dynamicbare/.github/workflows"
+cat > "$dynamicbare/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup
+        id: setup
+        run: echo "lock=Gemfile.lock" >> "$GITHUB_OUTPUT"
+      - name: Cache dynamic bare
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock', steps.setup.outputs.lock) }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if dynamicbareout=$("$root/script/ci/cache_keys" --root "$dynamicbare" 2>&1); then
+  fail "a literal restore for a literal + opaque call passed"
+fi
+printf '%s\n' "$dynamicbareout" | grep -q "must carry the key's hash" || fail "a literal restore for a literal + opaque call failed for another reason"
+cases=$((cases + 1))
+
+# 6aa. A format() template held in env is concrete and keeps its hash (F-R3-04).
+envtemplate="$work/env-template"
+mkdir -p "$envtemplate/.github/workflows"
+cat > "$envtemplate/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+env:
+  T: "{0}"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache env template
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ format(env.T, hashFiles('Gemfile.lock')) }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ format(env.T, hashFiles('Gemfile.lock')) }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$envtemplate" >/dev/null 2>&1; then
+  fail "a format(env.T, hashFiles) key failed"
+fi
+cases=$((cases + 1))
+
+# 6ab. Parentheses around a hashFiles() call are grouping, not text (F-R3-03).
+parens="$work/parens"
+mkdir -p "$parens/.github/workflows"
+cat > "$parens/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache parens
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ (hashFiles('Gemfile.lock')) }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ (hashFiles('Gemfile.lock')) }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$parens" >/dev/null 2>&1; then
+  fail "a parenthesized hashFiles key failed"
+fi
+cases=$((cases + 1))
+
+# 6ac. hashFiles() is a non-empty string, so || returns it (F-R3-03).
+fallback="$work/fallback"
+mkdir -p "$fallback/.github/workflows"
+cat > "$fallback/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache fallback
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') || 'none' }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') || 'none' }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$fallback" >/dev/null 2>&1; then
+  fail "a hashFiles() || 'none' key failed"
+fi
+cases=$((cases + 1))
+
+# 6ad. A dynamic env index with a concrete format() value resolves (F-R3-05).
+dynamic="$work/dynamic-index"
+mkdir -p "$dynamic/.github/workflows"
+cat > "$dynamic/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache dynamic index
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          LOCK: ${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+        with:
+          path: tmp/cache
+          key: ${{ env[format('{0}', 'LOCK')] }}
+          restore-keys: |
+            ${{ env[format('{0}', 'LOCK')] }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$dynamic" >/dev/null 2>&1; then
+  fail "a dynamic env index key failed"
+fi
+cases=$((cases + 1))
+
+# 6ae. A workflow env value cannot read a job env value (F-04).
+crossworkflow="$work/cross-workflow-job"
+mkdir -p "$crossworkflow/.github/workflows"
+cat > "$crossworkflow/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+env:
+  A: ${{ env.B }}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      B: ${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+    steps:
+      - name: Cache cross workflow
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ env.A }}
+          restore-keys: |
+            ${{ env.A }}-
+YAML
+if crossworkflowout=$("$root/script/ci/cache_keys" --root "$crossworkflow" 2>&1); then
+  fail "a workflow env value reading a job env passed"
+fi
+printf '%s\n' "$crossworkflowout" | grep -q "uses the env context" || fail "a workflow env value reading a job env failed for another reason"
+printf '%s\n' "$crossworkflowout" | grep -q "must use hashFiles()" || fail "a workflow env value reading a job env lost the downstream hash check"
+cases=$((cases + 1))
+
+# 6af. A job env value cannot read a step env value (F-04).
+crossstep="$work/cross-job-step"
+mkdir -p "$crossstep/.github/workflows"
+cat > "$crossstep/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      A: ${{ env.B }}
+    steps:
+      - name: Cache cross step
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          B: ${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+        with:
+          path: tmp/cache
+          key: ${{ env.A }}
+          restore-keys: |
+            ${{ env.A }}-
+YAML
+if crossstepout=$("$root/script/ci/cache_keys" --root "$crossstep" 2>&1); then
+  fail "a job env value reading a step env passed"
+fi
+printf '%s\n' "$crossstepout" | grep -q "uses the env context" || fail "a job env value reading a step env failed for another reason"
+printf '%s\n' "$crossstepout" | grep -q "must use hashFiles()" || fail "a job env value reading a step env lost the downstream hash check"
+cases=$((cases + 1))
+
+# 6ag. A step env value can read a job env value.
+stepjob="$work/cross-step-job"
+mkdir -p "$stepjob/.github/workflows"
+cat > "$stepjob/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      PREFIX: job
+    steps:
+      - name: Cache step job
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          A: ${{ env.PREFIX }}
+        with:
+          path: tmp/cache
+          key: ${{ env.A }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            ${{ env.A }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$stepjob" >/dev/null 2>&1; then
+  fail "a step env value reading a job env failed"
+fi
+cases=$((cases + 1))
+
+# 6ah. A job env value cannot read a workflow env value: the env context is
+#      step-only, so the job value is empty at runtime.
+jobworkflow="$work/cross-job-workflow"
+mkdir -p "$jobworkflow/.github/workflows"
+cat > "$jobworkflow/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+env:
+  PREFIX: workflow
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      A: ${{ env.PREFIX }}
+    steps:
+      - name: Cache job workflow
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ env.A }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            ${{ env.A }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if jobworkflowout=$("$root/script/ci/cache_keys" --root "$jobworkflow" 2>&1); then
+  fail "a job env value reading a workflow env passed"
+fi
+printf '%s\n' "$jobworkflowout" | grep -q "env context" || fail "a job env value reading a workflow env failed for another reason"
+cases=$((cases + 1))
+
+# 6ai2. runner.os is step-only: a workflow env value cannot use it.
+runnerworkflow="$work/runner-workflow"
+mkdir -p "$runnerworkflow/.github/workflows"
+cat > "$runnerworkflow/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+env:
+  OS: ${{ runner.os }}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache runner workflow
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ env.OS }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            ${{ env.OS }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if runnerworkflowout=$("$root/script/ci/cache_keys" --root "$runnerworkflow" 2>&1); then
+  fail "a workflow env value using runner.os passed"
+fi
+printf '%s\n' "$runnerworkflowout" | grep -q "runner context" || fail "a workflow env value using runner.os failed for another reason"
+cases=$((cases + 1))
+
+# 6ai3. hashFiles() is step-only: a job env value cannot call it.
+hashjob="$work/hash-job"
+mkdir -p "$hashjob/.github/workflows"
+cat > "$hashjob/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      GEMS_HASH: ${{ hashFiles('Gemfile.lock') }}
+    steps:
+      - name: Cache hash job
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ env.GEMS_HASH }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ env.GEMS_HASH }}-
+YAML
+if hashjobout=$("$root/script/ci/cache_keys" --root "$hashjob" 2>&1); then
+  fail "a job env value calling hashFiles passed"
+fi
+printf '%s\n' "$hashjobout" | grep -qF "calls hashFiles(), which is only available in a step" || fail "a job env value calling hashFiles failed for another reason"
+cases=$((cases + 1))
+
+# 6ai4. matrix.os is allowed in a job env value: the job has the matrix
+#       context and the step supplies the hash.
+matrixjob="$work/matrix-job"
+mkdir -p "$matrixjob/.github/workflows"
+cat > "$matrixjob/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    env:
+      OS: ${{ matrix.os }}
+    steps:
+      - name: Cache matrix job
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: ${{ env.OS }}-${{ hashFiles('Gemfile.lock') }}
+          restore-keys: |
+            ${{ env.OS }}-${{ hashFiles('Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$matrixjob" >/dev/null 2>&1; then
+  fail "a job env value using matrix.os failed"
+fi
+cases=$((cases + 1))
+
+# 6ai. Gemfile.lock* is a glob, not the lock file itself.
+lockglob="$work/lock-glob"
+mkdir -p "$lockglob/.github/workflows"
+cat > "$lockglob/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache lock glob
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock*') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('Gemfile.lock*') }}-
+YAML
+if lockglobout=$("$root/script/ci/cache_keys" --root "$lockglob" 2>&1); then
+  fail "a Gemfile.lock* glob passed"
+fi
+printf '%s\n' "$lockglobout" | grep -q "must hash a dependency lock" || fail "a Gemfile.lock* glob failed for another reason"
+cases=$((cases + 1))
+
+# 6aj. A cycle in an unreferenced format argument is still evaluated: GitHub
+#     fails the workflow even though the template drops the argument.
+argcycle="$work/arg-cycle"
+mkdir -p "$argcycle/.github/workflows"
+cat > "$argcycle/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache arg cycle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        env:
+          A: ${{ format('{0}', 'x', env.A) }}-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}
+        with:
+          path: tmp/cache
+          key: ${{ env.A }}
+          restore-keys: |
+            ${{ env.A }}-
+YAML
+if argcycleout=$("$root/script/ci/cache_keys" --root "$argcycle" 2>&1); then
+  fail "a cycle in an unreferenced format argument passed"
+fi
+printf '%s\n' "$argcycleout" | grep -q "cycle" || fail "a cycle in an unreferenced format argument failed for another reason"
+cases=$((cases + 1))
+
+# 6ak. A format template held in env but not concrete cannot be read.
+nonconcrete="$work/non-concrete-template"
+mkdir -p "$nonconcrete/.github/workflows"
+cat > "$nonconcrete/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      T: ${{ github.event_name }}
+    steps:
+      - name: Cache non concrete
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ format(env.T, hashFiles('Gemfile.lock')) }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ format(env.T, hashFiles('Gemfile.lock')) }}-
+YAML
+if nonconcreteout=$("$root/script/ci/cache_keys" --root "$nonconcrete" 2>&1); then
+  fail "a non-concrete format template passed"
+fi
+printf '%s\n' "$nonconcreteout" | grep -q "must use hashFiles()" || fail "a non-concrete format template failed for another reason"
+cases=$((cases + 1))
+
+# 6al. The same hashFiles argument set in another order is the same hash.
+sameargs="$work/same-args"
+mkdir -p "$sameargs/.github/workflows"
+cat > "$sameargs/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cache same args
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles('Gemfile.lock', 'config/boot.rb') }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles('config/boot.rb', 'Gemfile.lock') }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$sameargs" >/dev/null 2>&1; then
+  fail "a same-argument-set restore key failed"
+fi
+cases=$((cases + 1))
+
+# 6am. An env value that is a literal path is concrete inside hashFiles().
+envpath="$work/env-path"
+mkdir -p "$envpath/.github/workflows"
+cat > "$envpath/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      LOCK: Gemfile.lock
+    steps:
+      - name: Cache env path
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tmp/cache
+          key: key-${{ runner.os }}-${{ hashFiles(env.LOCK) }}
+          restore-keys: |
+            key-${{ runner.os }}-${{ hashFiles(env.LOCK) }}-
+YAML
+if ! "$root/script/ci/cache_keys" --root "$envpath" >/dev/null 2>&1; then
+  fail "an env-held literal path in hashFiles failed"
+fi
+cases=$((cases + 1))
+
+# 7. The legal cache passes.
+legal="$work/legal"
+workflow "$legal" "name: CI
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+$(cache legal tmp/cache 'key-\${{ runner.os }}-\${{ hashFiles('"'"'Gemfile.lock'"'"', '"'"'config/boot.rb'"'"') }}' 'key-\${{ runner.os }}-\${{ hashFiles('"'"'Gemfile.lock'"'"', '"'"'config/boot.rb'"'"') }}-')
+"
+if ! "$root/script/ci/cache_keys" --root "$legal" >/dev/null 2>&1; then
+  fail "the legal cache failed"
+fi
+
+# 8. The repository's own workflows pass.
+if ! "$root/script/ci/cache_keys" --root "$root" >/dev/null 2>&1; then
+  fail "the repository's own cache steps failed"
+fi
+cases=$((cases + 1))
+
+echo "cache_keys_canary: checked $cases cases"
