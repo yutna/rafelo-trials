@@ -11,6 +11,19 @@ const inertia = vi.hoisted(() => ({
 }));
 
 vi.mock("@inertiajs/react", () => ({
+  Link: ({
+    href,
+    children,
+    "data-testid": testId,
+  }: {
+    href: string;
+    children: React.ReactNode;
+    "data-testid"?: string;
+  }) => (
+    <a href={href} data-testid={testId}>
+      {children}
+    </a>
+  ),
   router: { delete: inertia.delete, get: inertia.get },
 }));
 
@@ -26,6 +39,7 @@ beforeAll(async () => {
         billing: {
           invoices: {
             title: "Invoices",
+            new: "New invoice",
             empty: "No invoices yet.",
             number: "Number",
             customer: "Customer",
@@ -35,7 +49,9 @@ beforeAll(async () => {
             statuses: {
               draft: "Draft",
               issued: "Issued",
+              open: "Open",
               paid: "Paid",
+              cancelled: "Cancelled",
               void: "Void",
             },
             actions: "Actions",
@@ -54,21 +70,27 @@ const invoice = {
   id: "inv-1",
   number: "INV-1000",
   customerName: "Ada",
+  customerEmail: "ada@example.test",
   status: "draft" as const,
   total: { minor: 10000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-01",
   deleteHref: "/en/billing/invoices/inv-1",
 };
 
-function page(canDelete: boolean, errors: Record<string, string> = {}) {
+function page(canDelete: boolean, errors: Record<string, string> = {}, canCreate = false) {
   return (
     <I18nProvider locale="en" timeZone="UTC">
       <InvoicesIndexScreen
         items={[invoice]}
         indexHref="/en/billing/invoices"
+        newHref="/en/billing/invoices/new"
         pagination={null}
         query={{ page: 1, perPage: 25, sort: null, direction: "asc", filters: {} }}
         can={{
+          "invoice.create": {
+            allowed: canCreate,
+            reason: canCreate ? null : "forbidden",
+          },
           "invoice.delete": {
             allowed: canDelete,
             reason: canDelete ? null : "forbidden",
@@ -85,6 +107,19 @@ describe("InvoicesIndexContainer", () => {
   beforeEach(() => {
     inertia.delete.mockClear();
     inertia.get.mockClear();
+  });
+
+  it("offers the new invoice link only when the viewer may create", () => {
+    const view = render(page(false));
+
+    expect(screen.queryByTestId("billing.invoices.index.new.link")).not.toBeInTheDocument();
+
+    view.rerender(page(false, {}, true));
+
+    expect(screen.getByTestId("billing.invoices.index.new.link")).toHaveAttribute(
+      "href",
+      "/en/billing/invoices/new",
+    );
   });
 
   it("confirms in a dialog before deleting and keeps the viewer on the page", async () => {

@@ -1,0 +1,15 @@
+{
+  "data": {
+    "id": "inv-101",
+    "number": "INV-1101",
+    "customer": {
+      "id": "customer-1",
+      "name": "Ada"
+    },
+    "customer_email": "ada@example.test",
+    "status": "open",
+    "total_minor": 12550,
+    "currency": "THB",
+    "issued_on": "2026-02-01"
+  }
+}

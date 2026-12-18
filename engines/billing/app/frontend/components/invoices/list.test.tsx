@@ -28,7 +28,9 @@ const labels: InvoiceListLabels = {
   statuses: {
     draft: "Draft",
     issued: "Issued",
+    open: "Open",
     paid: "Paid",
+    cancelled: "Cancelled",
     void: "Void",
   },
   actions: "Actions",
@@ -88,7 +90,14 @@ describe("InvoicesList", () => {
   it("renders the Thai status and Buddhist Era date when the locale is th", () => {
     const thaiLabels: InvoiceListLabels = {
       ...labels,
-      statuses: { draft: "ร่าง", issued: "ออกแล้ว", paid: "ชำระแล้ว", void: "โมฆะ" },
+      statuses: {
+        draft: "ร่าง",
+        issued: "ออกแล้ว",
+        open: "เปิด",
+        paid: "ชำระแล้ว",
+        cancelled: "ยกเลิก",
+        void: "โมฆะ",
+      },
     };
     render(
       <I18nProvider locale="th" timeZone="Asia/Bangkok">
