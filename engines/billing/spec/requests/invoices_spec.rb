@@ -36,6 +36,7 @@ RSpec.describe "billing/invoices", type: :request do
       "id" => "inv-1",
       "number" => "INV-1000",
       "customerName" => "Ada",
+      "customerEmail" => "ada@example.test",
       "status" => "draft",
       "total" => { "minor" => 10_000, "currency" => "THB", "exponent" => 2 },
       "issuedOn" => "2026-01-01"
@@ -57,6 +58,7 @@ RSpec.describe "billing/invoices", type: :request do
     expect(props.dig("data", "items", 0)).to include(
       "number" => "INV-1000",
       "customerName" => "Ada",
+      "customerEmail" => "ada@example.test",
       "issuedOn" => "2026-01-01"
     )
   end
