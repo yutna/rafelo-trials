@@ -1,0 +1,96 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "optparse"
+
+# The changed-path lists the workflow decisions match.
+#
+# The workflow feeds `git diff --name-only -z` from a temp file (bash command
+# substitution drops NULs) with `--null`: git's raw bytes for a non-ASCII path,
+# never its C-style quoted form. The line mode remains for a plain list.
+#
+# `production_image_skip` is a small allowlist of paths that cannot change the
+# production image. The production-image decision runs with `--all`: it skips
+# only when every changed path is on this list. A new Dockerfile COPY, a Vite
+# or TS build input, a new initializer, a lockfile, and an unknown path are all
+# a run by default, so a new input class cannot be missed (#1321 redesign). An
+# empty change set is not a skip.
+LISTS = {
+  "production_image_skip" => %r{\A(?:
+    docs/.*|
+    spec/.*|
+    e2e/.*|
+    \.opencode/.*|
+    \.claude/.*|
+    AGENTS\.md|
+    CLAUDE\.md|
+    README\.md|
+    LICENSE|
+    THIRD_PARTY_NOTICES\.md
+  )\z}x,
+  "generator_smoke" => %r{\A(?:
+    engines/core/lib/generators/|
+    engines/core/app/.*/core/(?:modules|registry|page_context|urls|page_props)|
+    engines/core/app/frontend/contracts/|
+    engines/core/app/models/rafelo/core/page_props\.rb|
+    config/routes\.rb|
+    engines/.*/config/routes\.rb|
+    script/ci/generator_smoke
+  )}x
+}.freeze
+
+options = { list: nil, paths: nil, null: false, all: false }
+parser = OptionParser.new do |option_parser|
+  option_parser.banner = "Usage: script/ci/path_match --list production_image_skip|generator_smoke " \
+                         "[--paths FILE] [--null] [--all]"
+  option_parser.on("--list NAME") { |value| options[:list] = value }
+  option_parser.on("--paths FILE") { |value| options[:paths] = value }
+  option_parser.on("--null") { options[:null] = true }
+  option_parser.on("--all") { options[:all] = true }
+end
+
+begin
+  parser.parse!
+rescue OptionParser::ParseError => error
+  warn "path_match: #{error.message}"
+  exit 2
+end
+
+list = LISTS[options[:list].to_s]
+unless list
+  warn "path_match: unknown list #{options[:list].inspect}; known: #{LISTS.keys.join(', ')}"
+  exit 2
+end
+
+content =
+  if options[:paths]
+    unless File.file?(options[:paths])
+      warn "path_match: paths file does not exist: #{options[:paths]}"
+      exit 2
+    end
+
+    begin
+      File.binread(options[:paths])
+    rescue SystemCallError => error
+      warn "path_match: cannot read #{options[:paths]}: #{error.message}"
+      exit 2
+    end
+  else
+    $stdin.binmode
+    begin
+      $stdin.read
+    rescue SystemCallError => error
+      warn "path_match: cannot read stdin: #{error.message}"
+      exit 2
+    end
+  end
+
+paths = options[:null] ? content.split("\0") : content.split("\n", -1)
+paths = paths.reject(&:empty?)
+
+if options[:all]
+  # Success only when every path matches and the list is not empty.
+  exit(paths.any? && paths.all? { |path| list.match?(path) } ? 0 : 1)
+end
+
+exit(paths.any? { |path| list.match?(path) } ? 0 : 1)

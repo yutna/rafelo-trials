@@ -1,0 +1,45 @@
+# Wall-time budgets for CI (TS-07, WF-03). A budget is a ceiling, not a
+# target: every job of .github/workflows/ci.yml records its own wall time and
+# the builder's fast loop, bin/check <engine>, records its own too. A run over
+# a budget warns on a pull request and fails the scheduled run, so runner
+# noise never blocks a merge while a sustained rise is seen.
+#
+# Raising a budget loosens a guard (ADR-32): a person approves it, like a
+# ratchet rise, and this file is a CODEOWNERS guard file. `script/ci/ci_time
+# --check-config` fails when a workflow job has
+# no budget, when a budget is at or above the job's own timeout (a dead
+# budget), when a job lacks the marker or finish step, or when the test lane
+# does not time bin/check. A budget for a job this repository does not run is
+# ignored: the payload workflow ships fewer jobs than this repository's.
+#
+# Starting values (2026-12-01, push run 46635050219 on v0.56.0 and the recent
+# PR runs): the slowest measured run of each job plus a margin. Recalibrated
+# 2026-12-16 by the same method (#2623, owner approval 2026-12-16 02:35 UTC):
+# examples-removable 1550 s (slowest 1401 s plus the ~30 s e2e step) and gate
+# 1550 s (slowest 1413 s), both below the jobs' 40-minute timeout.
+engine_check_seconds: 180
+jobs:
+  image: 60
+  affected: 180
+  lockfile: 1100
+  actionlint: 180
+  scan_ruby: 240
+  scan_js: 300
+  lint: 450
+  test: 720
+  guards: 280
+  canaries: 400
+  deploy-preflight: 300
+  concurrency: 300
+  e2e: 300
+  examples-removable: 1550
+  adoption-needed: 180
+  adoption: 1200
+  adoption-update: 1200
+  production-image-needed: 280
+  production-image: 600
+  smoke-needed: 180
+  generator-smoke: 600
+  gate: 1550
+  touch-rate: 180
+  ci-ok: 100
