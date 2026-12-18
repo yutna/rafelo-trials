@@ -1,0 +1,85 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "optparse"
+
+require_relative "approvals"
+
+root = Dir.pwd
+base = ENV["BASE_SHA"]
+reviews_file = nil
+pr = ENV["PR_NUMBER"]
+head_ref = ENV["HEAD_REF"]
+repository = ENV["GITHUB_REPOSITORY"]
+event = ENV["EVENT"]
+author = ENV["PR_AUTHOR"]
+
+OptionParser.new do |parser|
+  parser.banner = "Usage: script/ci/guard_approval [--root DIR] [--base REV] [--reviews FILE] [--pr NUMBER] [--event EVENT] [--author LOGIN]"
+  parser.on("--root DIR") { |value| root = value }
+  parser.on("--base REV") { |value| base = value }
+  parser.on("--reviews FILE") { |value| reviews_file = value }
+  parser.on("--pr NUMBER") { |value| pr = value }
+  parser.on("--event EVENT") { |value| event = value }
+  parser.on("--author LOGIN") { |value| author = value }
+end.parse!
+
+root = File.expand_path(root)
+abort "guard_approval: root does not exist: #{root}" unless Dir.exist?(root)
+
+if event == "merge_group"
+  puts "guard_approval: approval was checked on the pull request"
+  exit 0
+end
+
+abort "guard_approval: --base or BASE_SHA is required" if base.to_s.empty?
+
+codeowners = Approvals.codeowners(root, base: base)
+changed = Approvals.changed_files(root, base)
+guards = changed.select { |path| Approvals.guard_entry?(codeowners, path) }
+if guards.empty?
+  puts "guard_approval: checked #{changed.size} changed file(s); guard files=0"
+  exit 0
+end
+
+number = Approvals.pull_request_number(pr, head_ref)
+reviews = Approvals.reviews(file: reviews_file, pr: number, repository: repository)
+approvals = Approvals.approved_logins(reviews, author: author)
+unsupported = guards.filter_map do |path|
+  owners = codeowners.owners_for(path)
+  next if owners.empty?
+  next if owners.any? { |owner| Approvals.user_owner?(owner) && !Approvals.placeholder_owner?(owner) }
+
+  [ path, owners ]
+end
+unless unsupported.empty?
+  unsupported.each do |path, owners|
+    if owners.any? { |owner| Approvals.placeholder_owner?(owner) }
+      warn "guard_approval: CODEOWNERS still has the template placeholder @OWNER for #{path.inspect}; " \
+           "an administrator must replace it with a user login on the base branch outside this check " \
+           "(WF-03 adoption bootstrap), then update this pull request so the check reads the new base"
+    end
+    team_owners = owners.reject { |owner| Approvals.placeholder_owner?(owner) }
+    next if team_owners.empty?
+
+    warn "guard_approval: CODEOWNERS lists only team or email owners for #{path.inspect}: " \
+         "#{team_owners.join(", ")}; a review login cannot match them. This pull request cannot repair it: " \
+         "an administrator must add a user login for the path to the base branch's CODEOWNERS " \
+         "outside this check (WF-03 adoption bootstrap), then update this pull request so the check reads the new base"
+  end
+  exit 1
+end
+
+missing = guards.reject do |path|
+  codeowners.owners_for(path).any? do |owner|
+    Approvals.user_owner?(owner) && approvals.include?(owner.downcase)
+  end
+end
+unless missing.empty?
+  missing.each do |path|
+    warn "guard_approval: guard file changed without an approval from an owner other than the author: #{path.inspect}"
+  end
+  exit 1
+end
+
+puts "guard_approval: checked #{changed.size} changed file(s); guard files=#{guards.size} approved"
