@@ -10,12 +10,12 @@ RSpec.describe "Billing module" do
     expect(entry.nav).to include(order: 30, label_key: "billing.nav.title", icon: "receipt")
   end
 
-  it "declares the invoices page, root route and read permission" do
+  it "declares the invoices page, root route and read and delete permissions" do
     expect(RafeloTrials::Billing::Engine.routes.routes).not_to be_empty
     expect(entry.root_route?).to be(true)
-    expect(entry.permission_keys).to eq([ "billing:invoice:read" ])
+    expect(entry.permission_keys).to eq([ "billing:invoice:read", "billing:invoice:delete" ])
     expect(YAML.safe_load_file(RafeloTrials::Billing::Engine.root.join("config/permissions.yml")))
-      .to eq("billing" => { "invoice" => [ "read" ] })
+      .to eq("billing" => { "invoice" => [ "read", "delete" ] })
   end
 
   it "labels its navigation entry in every configured locale" do

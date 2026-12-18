@@ -10,6 +10,7 @@ const invoiceSchema = z.object({
   status: z.enum(["draft", "issued", "paid", "void"]),
   total: moneySchema,
   issuedOn: z.iso.date(),
+  deleteHref: hrefSchema,
 });
 
 export const pageSchema = definePage({
@@ -25,5 +26,6 @@ export const pageSchema = definePage({
     filters: z.record(z.string(), z.string()),
     cursor: z.string().nullable(),
   }),
-  can: [] as const,
+  meta: z.object({ formToken: z.string() }),
+  can: ["invoice.delete"] as const,
 });

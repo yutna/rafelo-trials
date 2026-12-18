@@ -5,4 +5,4 @@ pages render one screen, containers own hooks and state, components
 stay presentational, domain/ and forms/ are framework-free, and all
 user-facing copy lives in config/locales.
 
-It has a read-only invoices page backed by the `api` upstream.
+It has an invoices page backed by the `api` upstream, with row deletion gated by the delete permission.
