@@ -28,45 +28,63 @@
               "id": {
                 "type": "string"
               },
-              "label": {
+              "number": {
                 "type": "string"
               },
-              "showHref": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+              "customerName": {
+                "type": "string"
               },
-              "editHref": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+              "status": {
+                "type": "string"
+              },
+              "total": {
+                "type": "object",
+                "properties": {
+                  "minor": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "currency": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3
+                  },
+                  "exponent": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4
+                  }
+                },
+                "required": [
+                  "minor",
+                  "currency",
+                  "exponent"
+                ],
+                "additionalProperties": false
+              },
+              "issuedOn": {
+                "type": "string"
               }
             },
             "required": [
               "id",
-              "label",
-              "showHref",
-              "editHref"
+              "number",
+              "customerName",
+              "status",
+              "total",
+              "issuedOn"
             ],
             "additionalProperties": false
           }
         },
         "indexHref": {
           "type": "string"
-        },
-        "newHref": {
-          "type": [
-            "string",
-            "null"
-          ]
         }
       },
       "required": [
         "items",
-        "indexHref",
-        "newHref"
+        "indexHref"
       ],
       "additionalProperties": false
     },
@@ -77,7 +95,50 @@
     },
     "query": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "perPage": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "sort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "type": "string"
+        },
+        "filters": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "page",
+        "perPage",
+        "sort",
+        "direction",
+        "filters",
+        "cursor"
+      ],
       "additionalProperties": false
     },
     "pagination": {

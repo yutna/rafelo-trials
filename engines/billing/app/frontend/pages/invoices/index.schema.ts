@@ -1,4 +1,4 @@
-import { definePage } from "@core/contracts/page_props.schema";
+import { definePage, moneySchema } from "@core/contracts/page_props.schema";
 import { hrefSchema } from "@design_system/safe_url";
 import { z } from "zod";
 
@@ -7,14 +7,22 @@ export const pageSchema = definePage({
     items: z.array(
       z.object({
         id: z.string(),
-        label: z.string(),
-        showHref: hrefSchema.nullable(),
-        editHref: hrefSchema.nullable(),
+        number: z.string(),
+        customerName: z.string(),
+        status: z.string(),
+        total: moneySchema,
+        issuedOn: z.string(),
       }),
     ),
     indexHref: hrefSchema,
-    newHref: hrefSchema.nullable(),
   }),
-  query: z.object({}),
+  query: z.object({
+    page: z.number().int(),
+    perPage: z.number().int(),
+    sort: z.string().nullable(),
+    direction: z.string(),
+    filters: z.record(z.string(), z.string()),
+    cursor: z.string().nullable(),
+  }),
   can: [] as const,
 });

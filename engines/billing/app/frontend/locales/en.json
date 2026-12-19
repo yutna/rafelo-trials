@@ -4,7 +4,11 @@
   },
   "invoices": {
     "title": "Invoices",
-    "edit": "Edit Invoice",
+    "number": "Invoice number",
+    "customer": "Customer name",
+    "status": "Status",
+    "total": "Total",
+    "issued_on": "Issue date",
     "empty": "No invoices yet.",
     "pagination": "Pagination",
     "previous": "Previous",

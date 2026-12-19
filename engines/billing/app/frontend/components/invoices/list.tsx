@@ -1,49 +1,72 @@
-import type { Href } from "@design_system/safe_url";
+import type { DataTableColumn } from "@design_system/data_table.types";
 
-import { EmptyState } from "@design_system/empty_state";
-import { Link } from "@design_system/link";
+import { DataTable } from "@design_system/data_table";
+import { formatDate, formatMoney } from "@design_system/formatters";
+import { useLocale } from "@design_system/i18n_provider";
 
 type Item = {
   id: string;
-  label: string;
-  showHref: Href | null;
-  editHref: Href | null;
+  number: string;
+  customerName: string;
+  status: string;
+  total: { minor: number; currency: string; exponent: number };
+  issuedOn: string;
+};
+
+type Labels = {
+  number: string;
+  customer: string;
+  status: string;
+  total: string;
+  issuedOn: string;
 };
 
 export function InvoicesList({
   items,
+  caption,
+  labels,
   emptyLabel,
-  editLabel,
 }: {
   items: Item[];
+  caption: string;
+  labels: Labels;
   emptyLabel: string;
-  editLabel: string;
 }) {
-  if (items.length === 0) {
-    return <EmptyState testId="billing.invoices.index.empty" title={emptyLabel} />;
-  }
+  const { locale, timeZone } = useLocale();
+  const columns: DataTableColumn<Item>[] = [
+    { accessorKey: "number", header: labels.number, enableSorting: false },
+    { accessorKey: "customerName", header: labels.customer, enableSorting: false },
+    { accessorKey: "status", header: labels.status, enableSorting: false },
+    {
+      id: "total",
+      header: labels.total,
+      enableSorting: false,
+      accessorFn: (item) => item.total,
+      cell: ({ row }) =>
+        formatMoney(
+          row.original.total.minor,
+          row.original.total.currency,
+          row.original.total.exponent,
+          locale,
+        ),
+    },
+    {
+      accessorKey: "issuedOn",
+      header: labels.issuedOn,
+      enableSorting: false,
+      cell: ({ row }) => formatDate(row.original.issuedOn, locale, timeZone),
+    },
+  ];
+
   return (
-    <ul className="mt-4 space-y-2" data-testid="billing.invoices.index.list">
-      {items.map((item) => (
-        <li
-          key={item.id}
-          data-testid={`billing.invoices.index.row.${item.id}`}
-          className="flex items-center gap-3"
-        >
-          {item.showHref ? (
-            <Link testId={`billing.invoices.index.row.${item.id}.show`} href={item.showHref}>
-              {item.label}
-            </Link>
-          ) : (
-            item.label
-          )}
-          {item.editHref ? (
-            <Link testId={`billing.invoices.index.row.${item.id}.edit`} href={item.editHref}>
-              {editLabel}
-            </Link>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <DataTable
+      testId="billing.invoices.index.table"
+      caption={caption}
+      data={items}
+      columns={columns}
+      emptyLabel={emptyLabel}
+      sort={null}
+      onSortChange={() => undefined}
+    />
   );
 }

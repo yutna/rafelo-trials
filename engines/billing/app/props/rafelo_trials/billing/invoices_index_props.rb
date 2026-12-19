@@ -2,14 +2,16 @@
 
 module RafeloTrials::Billing
   class InvoicesIndexProps < Rafelo::Core::PageProps
-      def initialize(context:, items:, total:, query:)
+    def initialize(context:, items:, total:, query:)
       super(context: context)
-      @items = Array(items).map do |row|
+      @items = Array(items).map do |invoice|
         {
-          "id" => row.id.to_s,
-          "label" => row.name.to_s,
-          "showHref" => nil,
-          "editHref" => nil
+          "id" => invoice.id.to_s,
+          "number" => invoice.number.to_s,
+          "customerName" => invoice.customer_name.to_s,
+          "status" => invoice.status.to_s,
+          "total" => Rafelo::Core::Money.wire(invoice.total_minor, invoice.currency),
+          "issuedOn" => invoice.issued_on.to_s
         }
       end
       @total = total.to_i
@@ -20,11 +22,10 @@ module RafeloTrials::Billing
       {
         data: {
           items: @items,
-          indexHref: context.urls.route(:billing, :invoices),
-          newHref: nil
+          indexHref: context.urls.route(:billing, :invoices)
         },
         meta: {},
-        query: {},
+        query: @query.to_h,
         pagination: {
           kind: "offset",
           page: @query.page,
