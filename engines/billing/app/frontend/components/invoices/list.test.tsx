@@ -33,6 +33,7 @@ async function initEnglish() {
               open: "Open",
               paid: "Paid",
               draft: "Draft",
+              cancelled: "Cancelled",
             },
           },
         },
@@ -59,6 +60,7 @@ async function initThai() {
               open: "เปิด",
               paid: "ชำระแล้ว",
               draft: "ฉบับร่าง",
+              cancelled: "ยกเลิก",
             },
           },
         },
@@ -95,24 +97,34 @@ describe("InvoicesList", () => {
     );
   });
 
-  it("shows translated statuses for paid and draft invoices", () => {
+  it("shows translated statuses for open, paid, draft, and cancelled invoices", () => {
     renderList([
+      { ...invoice, id: "inv-1", status: "open" },
       { ...invoice, id: "inv-2", status: "paid" },
       { ...invoice, id: "inv-3", status: "draft" },
+      { ...invoice, id: "inv-4", status: "cancelled" },
     ]);
 
+    expect(screen.getByTestId("billing.invoices.index.row.inv-1.status")).toHaveTextContent("Open");
     expect(screen.getByTestId("billing.invoices.index.row.inv-2.status")).toHaveTextContent("Paid");
     expect(screen.getByTestId("billing.invoices.index.row.inv-3.status")).toHaveTextContent(
       "Draft",
     );
+    expect(screen.getByTestId("billing.invoices.index.row.inv-4.status")).toHaveTextContent(
+      "Cancelled",
+    );
   });
 
-  it("formats the issue date in the Buddhist Era for Thai", async () => {
+  it("formats the issue date in the Buddhist Era for Thai and translates open and cancelled", async () => {
     await initThai();
-    renderList([{ ...invoice, status: "paid" }]);
+    renderList([
+      { ...invoice, status: "open" },
+      { ...invoice, id: "inv-2", status: "cancelled" },
+    ]);
 
-    expect(screen.getByTestId("billing.invoices.index.row.inv-1.status")).toHaveTextContent(
-      "ชำระแล้ว",
+    expect(screen.getByTestId("billing.invoices.index.row.inv-1.status")).toHaveTextContent("เปิด");
+    expect(screen.getByTestId("billing.invoices.index.row.inv-2.status")).toHaveTextContent(
+      "ยกเลิก",
     );
     const issued = screen.getByTestId("billing.invoices.index.row.inv-1.issued");
     expect(issued).toHaveTextContent("2569");

@@ -4,6 +4,10 @@ en:
       title: "Billing"
     invoices:
       title: "Invoices"
+      new: "New invoice"
+      create: "Create"
+      back: "Back"
+      created: "Invoice created."
       empty: "No invoices yet."
       pagination: "Pagination"
       previous: "Previous"
