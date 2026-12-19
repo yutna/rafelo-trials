@@ -1,0 +1,181 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "json"
+require "open3"
+require "tmpdir"
+
+root = File.expand_path("../..", __dir__)
+script = File.join(root, "script", "ci", "repo_rules")
+failures = 0
+cases = 0
+
+def run_case(script, dir, payload)
+  output, status = Open3.capture2e(script, "--root", dir, "--payload", payload)
+  [ status.exitstatus, output ]
+end
+
+Dir.mktmpdir("rafelo-repo-rules-canary-") do |dir|
+  FileUtils.mkdir_p(File.join(dir, ".github", "rulesets"))
+  FileUtils.mkdir_p(File.join(dir, ".github", "workflows"))
+
+  ruleset = {
+    "name" => "main",
+    "target" => "branch",
+    "enforcement" => "active",
+    "bypass_actors" => [],
+    "rules" => [
+      { "type" => "deletion" },
+      { "type" => "non_fast_forward" },
+      {
+        "type" => "required_status_checks",
+        "parameters" => {
+          "strict_required_status_checks_policy" => true,
+          "required_status_checks" => [
+            { "context" => "ci-ok" },
+            { "context" => "title" },
+            { "context" => "ratchet" },
+            { "context" => "guard_approval" }
+          ]
+        }
+      },
+      {
+        "type" => "pull_request",
+        "parameters" => {
+          "required_approving_review_count" => 0,
+          "required_review_thread_resolution" => true
+        }
+      }
+    ]
+  }
+  File.write(File.join(dir, ".github", "rulesets", "main.json"), JSON.generate(ruleset))
+  File.write(File.join(dir, ".github", "workflows", "ci.yml"), <<~YAML)
+    jobs:
+      ci-ok:
+        runs-on: ubuntu-latest
+      title:
+        runs-on: ubuntu-latest
+      ratchet:
+        runs-on: ubuntu-latest
+      guard_approval:
+        runs-on: ubuntu-latest
+  YAML
+
+  matching = JSON.parse(JSON.generate(ruleset))
+  payload = lambda do |name, value|
+    path = File.join(dir, "#{name}.json")
+    File.write(path, JSON.generate(value))
+    path
+  end
+
+  missing = JSON.parse(JSON.generate(matching))
+  missing["rules"] = missing["rules"].reject { |rule| rule["type"] == "pull_request" }
+
+  changed = JSON.parse(JSON.generate(matching))
+  changed_checks = changed["rules"].find { |rule| rule["type"] == "required_status_checks" }
+  changed_checks["parameters"]["required_status_checks"] = [ { "context" => "ci-ok" } ]
+
+  extra = JSON.parse(JSON.generate(matching))
+  extra["rules"] << { "type" => "creation" }
+
+  parameter_drift = JSON.parse(JSON.generate(matching))
+  pull_request_rule = parameter_drift["rules"].find { |rule| rule["type"] == "pull_request" }
+  pull_request_rule["parameters"]["required_approving_review_count"] = 2
+
+  bypass_drift = JSON.parse(JSON.generate(matching))
+  bypass_drift["bypass_actors"] = [
+    { "actor_type" => "RepositoryRole", "actor_id" => 5, "bypass_mode" => "always" }
+  ]
+
+  enforcement_drift = JSON.parse(JSON.generate(matching))
+  enforcement_drift["enforcement"] = "evaluate"
+
+  unreadable_bypass = JSON.parse(JSON.generate(matching))
+  unreadable_bypass.delete("bypass_actors")
+
+  [
+    [ "matching payload", payload.call("matching", matching), 0, nil ],
+    [ "missing rule", payload.call("missing", missing), 1, nil ],
+    [ "changed required checks", payload.call("changed", changed), 1, nil ],
+    [ "extra rule", payload.call("extra", extra), 1, nil ],
+    [ "parameter drift", payload.call("parameter", parameter_drift), 1, nil ],
+    [ "empty payload", payload.call("empty", []), 1, nil ],
+    [ "bypass actor drift", payload.call("bypass", bypass_drift), 1, "bypass_actors" ],
+    [ "enforcement drift", payload.call("enforcement", enforcement_drift), 1, "enforcement is" ],
+    [ "unreadable bypass actors", payload.call("no-bypass", unreadable_bypass), 1,
+      "cannot read bypass actors with this token" ]
+  ].each do |name, file, expected, needle|
+    cases += 1
+    status, output = run_case(script, dir, file)
+    next if status == expected && (needle.nil? || output.include?(needle))
+
+    failures += 1
+    warn "repo_rules_canary: #{name}: exited #{status}, expected #{expected}: #{output}"
+  end
+
+  # A required check name that matches no workflow job fails even when the
+  # active and committed rules agree.
+  unknown = JSON.parse(JSON.generate(ruleset))
+  unknown["rules"].find { |rule| rule["type"] == "required_status_checks" }["parameters"]["required_status_checks"] << { "context" => "missing" }
+  File.write(File.join(dir, ".github", "rulesets", "main.json"), JSON.generate(unknown))
+  cases += 1
+  status, output = run_case(script, dir, payload.call("unknown", unknown))
+  if status != 1 || !output.include?("required check missing matches no workflow job")
+    failures += 1
+    warn "repo_rules_canary: unknown required check: exited #{status}: #{output}"
+  end
+  File.write(File.join(dir, ".github", "rulesets", "main.json"), JSON.generate(ruleset))
+
+  # A tag ruleset compares with the same payload mechanism, including its
+  # enforcement and bypass actors.
+  tag_ruleset = {
+    "name" => "release tags",
+    "target" => "tag",
+    "enforcement" => "active",
+    "conditions" => { "ref_name" => { "include" => [ "refs/tags/v*" ], "exclude" => [] } },
+    "bypass_actors" => [
+      { "actor_type" => "Integration", "actor_id" => 15368, "bypass_mode" => "always" }
+    ],
+    "rules" => [ { "type" => "creation" }, { "type" => "deletion" } ]
+  }
+  File.write(File.join(dir, ".github", "rulesets", "release_tags.json"), JSON.generate(tag_ruleset))
+  cases += 1
+  output, status = Open3.capture2e(
+    script, "--root", dir, "--ruleset", File.join(dir, ".github", "rulesets", "release_tags.json"),
+    "--payload", payload.call("tag-matching", tag_ruleset)
+  )
+  if status.exitstatus != 0
+    failures += 1
+    warn "repo_rules_canary: tag ruleset: exited #{status.exitstatus}: #{output}"
+  end
+  tag_missing = JSON.parse(JSON.generate(tag_ruleset))
+  tag_missing["rules"] = tag_missing["rules"].first(1)
+  cases += 1
+  output, status = Open3.capture2e(
+    script, "--root", dir, "--ruleset", File.join(dir, ".github", "rulesets", "release_tags.json"),
+    "--payload", payload.call("tag-missing", tag_missing)
+  )
+  if status.exitstatus != 1
+    failures += 1
+    warn "repo_rules_canary: tag missing rule: exited #{status.exitstatus}: #{output}"
+  end
+  tag_scope = JSON.parse(JSON.generate(tag_ruleset))
+  tag_scope["conditions"] = { "ref_name" => { "include" => [ "refs/tags/*" ], "exclude" => [] } }
+  cases += 1
+  output, status = Open3.capture2e(
+    script, "--root", dir, "--ruleset", File.join(dir, ".github", "rulesets", "release_tags.json"),
+    "--payload", payload.call("tag-scope", tag_scope)
+  )
+  if status.exitstatus != 1
+    failures += 1
+    warn "repo_rules_canary: tag scope: exited #{status.exitstatus}: #{output}"
+  end
+end
+
+if failures.positive?
+  warn "repo_rules_canary: checked #{cases} cases; failures=#{failures}"
+  exit 1
+end
+
+warn "repo_rules_canary: checked #{cases} cases; failures=0"
