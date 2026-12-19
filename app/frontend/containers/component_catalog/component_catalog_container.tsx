@@ -10,6 +10,7 @@ import { DownloadLink } from "@design_system/download_link";
 import { Icon } from "@design_system/icon";
 import { Pagination } from "@design_system/pagination";
 import { Skeleton } from "@design_system/skeleton";
+import { StatusBadge } from "@design_system/status_badge";
 import { TextField } from "@design_system/text_field";
 import { Toast } from "@design_system/toast";
 import { lazy, Suspense } from "react";
@@ -47,6 +48,21 @@ export function ComponentCatalogContainer({ downloadHref }: { downloadHref: Href
           <DownloadLink testId="catalog-download" href={downloadHref} download="icon.svg">
             {t("app:catalog.download")}
           </DownloadLink>
+          <StatusBadge
+            testId="catalog-status-badge-neutral"
+            tone="neutral"
+            label={t("app:catalog.open")}
+          />
+          <StatusBadge
+            testId="catalog-status-badge-success"
+            tone="success"
+            label={t("app:catalog.paid")}
+          />
+          <StatusBadge
+            testId="catalog-status-badge-warning"
+            tone="warning"
+            label={t("app:catalog.overdue")}
+          />
         </div>
         <TextField
           testId="catalog-field"
