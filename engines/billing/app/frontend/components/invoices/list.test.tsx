@@ -1,8 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import { I18nProvider } from "@design_system/i18n_provider";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import i18next from "i18next";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InvoicesList } from "./list";
 
@@ -14,6 +15,7 @@ const invoice = {
   status: "open",
   total: { minor: 125000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-01",
+  deleteHref: "/en/billing/invoices/inv-1",
 };
 
 async function initEnglish() {
@@ -30,6 +32,8 @@ async function initEnglish() {
             status: "Status",
             total: "Total",
             issued_on: "Issued on",
+            actions: "Actions",
+            delete: "Delete",
             statuses: {
               open: "Open",
               paid: "Paid",
@@ -56,6 +60,8 @@ async function initThai() {
             status: "สถานะ",
             total: "ยอดรวม",
             issued_on: "วันที่ออก",
+            actions: "การดำเนินการ",
+            delete: "ลบ",
             statuses: {
               open: "เปิด",
               paid: "ชำระแล้ว",
@@ -68,12 +74,36 @@ async function initThai() {
   });
 }
 
-function renderList(items: (typeof invoice)[]) {
-  return render(
+function element(
+  items: (typeof invoice)[],
+  options: {
+    canDelete?: boolean;
+    deleteLabel?: string;
+    onDelete?: (row: typeof invoice) => void;
+  } = {},
+) {
+  return (
     <I18nProvider locale={i18next.language} timeZone="UTC">
-      <InvoicesList items={items} emptyLabel="No invoices yet." />
-    </I18nProvider>,
+      <InvoicesList
+        items={items}
+        emptyLabel="No invoices yet."
+        canDelete={options.canDelete}
+        deleteLabel={options.deleteLabel}
+        onDelete={options.onDelete}
+      />
+    </I18nProvider>
   );
+}
+
+function renderList(
+  items: (typeof invoice)[],
+  options: {
+    canDelete?: boolean;
+    deleteLabel?: string;
+    onDelete?: (row: typeof invoice) => void;
+  } = {},
+) {
+  return render(element(items, options));
 }
 
 describe("InvoicesList", () => {
@@ -140,5 +170,19 @@ describe("InvoicesList", () => {
     expect(screen.getByTestId("billing.invoices.index.empty")).toHaveTextContent(
       "No invoices yet.",
     );
+  });
+
+  it("hides the delete control without the capability and reports the row when allowed", async () => {
+    const onDelete = vi.fn();
+    const view = renderList([invoice], { canDelete: false, onDelete });
+    expect(screen.queryByTestId("billing.invoices.index.row.inv-1.delete")).toBeNull();
+
+    view.rerender(element([invoice], { canDelete: true, deleteLabel: "Delete", onDelete }));
+
+    const deleteButton = screen.getByTestId("billing.invoices.index.row.inv-1.delete");
+    expect(deleteButton).toBeVisible();
+    expect(deleteButton).toHaveAccessibleName("Delete");
+    await userEvent.click(deleteButton);
+    expect(onDelete).toHaveBeenCalledWith(invoice);
   });
 });

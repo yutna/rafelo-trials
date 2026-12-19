@@ -2,7 +2,10 @@ import type { InvoiceListRow } from "@billing/components/invoices/list.types";
 import type { Href } from "@design_system/safe_url";
 
 import { InvoicesList } from "@billing/components/invoices/list";
+import { useDeleteInvoice } from "@billing/hooks/invoices/use_delete_invoice";
 import { useBillingTranslation } from "@billing/i18n";
+import { useUiState } from "@core/lib/use_ui_state";
+import { ConfirmDialog } from "@design_system/confirm_dialog";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
 
@@ -21,21 +24,89 @@ type PaginationData =
       prev: string | null;
     };
 
+type PendingDelete = {
+  id: string;
+  number: string;
+  deleteHref: Href;
+};
+
 type Props = {
   items: InvoiceListRow[];
   indexHref: Href;
+  meta: { formToken: string };
   pagination: PaginationData | null;
   can: Record<string, { allowed: boolean; reason: string | null }>;
+  errors?: Record<string, string>;
 };
 
-export function InvoicesIndexContainer({ items, indexHref, pagination }: Props) {
+export function InvoicesIndexContainer({
+  items,
+  indexHref,
+  meta,
+  pagination,
+  can,
+  errors = {},
+}: Props) {
   const t = useBillingTranslation();
+  const { deleteInvoice, processing } = useDeleteInvoice();
+  const [dialog, setDialog] = useUiState<{ pending: PendingDelete | null }>({
+    pending: null,
+  });
+  const canDelete = can["invoice.delete"]?.allowed ?? false;
+
+  function confirmDelete() {
+    if (!dialog.pending) return;
+
+    deleteInvoice(dialog.pending.deleteHref, meta.formToken, () => {
+      setDialog({ pending: null });
+    });
+  }
+
   return (
     <section className="mx-auto max-w-4xl px-6 py-16">
       <h1 className="text-display font-semibold" data-testid="billing.invoices.index.title">
         {t("invoices.title")}
       </h1>
-      <InvoicesList items={items} emptyLabel={t("invoices.empty")} />
+      {errors.base ? (
+        <p
+          role="alert"
+          data-testid="billing.invoices.index.base-error"
+          className="mt-4 text-danger"
+        >
+          {errors.base}
+        </p>
+      ) : null}
+      <InvoicesList
+        items={items}
+        emptyLabel={t("invoices.empty")}
+        canDelete={canDelete}
+        deleteLabel={t("invoices.delete")}
+        onDelete={(invoice) =>
+          setDialog({
+            pending: {
+              id: invoice.id,
+              number: invoice.number,
+              deleteHref: invoice.deleteHref,
+            },
+          })
+        }
+      />
+      <ConfirmDialog
+        testId="billing.invoices.index.delete.dialog"
+        title={t("invoices.delete_title")}
+        message={t("invoices.delete_message", {
+          number: dialog.pending?.number ?? "",
+        })}
+        confirmLabel={t("invoices.delete")}
+        cancelLabel={t("invoices.cancel")}
+        open={dialog.pending !== null}
+        destructive
+        isPending={processing}
+        onConfirm={confirmDelete}
+        onCancel={() => {
+          if (!processing) setDialog({ pending: null });
+        }}
+      />
       {pagination?.kind === "offset" && pagination.pageCount > 1 ? (
         <Pagination
           testId="billing.invoices.index.pagination"
