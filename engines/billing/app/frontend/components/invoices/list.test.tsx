@@ -11,6 +11,7 @@ const invoice = {
   id: "inv-1",
   number: "INV-1000",
   customerName: "Ada",
+  customerEmail: "ada@example.com",
   status: "open",
   total: { minor: 125000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-01",
@@ -123,6 +124,20 @@ describe("InvoicesList", () => {
     expect(screen.getByTestId("billing.invoices.index.row.inv-1.issued")).toHaveTextContent(
       "Jan 1, 2026",
     );
+  });
+
+  it("shows the customer email beneath the name as muted plain text with its own test id", () => {
+    renderList([invoice]);
+
+    const customer = screen.getByTestId("billing.invoices.index.row.inv-1.customer");
+    const email = screen.getByTestId("billing.invoices.index.row.inv-1.customer_email");
+
+    expect(email).toHaveTextContent(/^ada@example\.com$/);
+    expect(email).toHaveClass("text-muted-foreground");
+    expect(email.tagName).toBe("SPAN");
+    expect(email.closest("a")).toBeNull();
+    expect(customer.children[0]).toHaveTextContent("Ada");
+    expect(customer.children[1]).toBe(email);
   });
 
   it("shows translated statuses for paid and draft invoices", () => {

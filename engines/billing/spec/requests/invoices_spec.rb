@@ -62,6 +62,7 @@ RSpec.describe "Billing invoices", type: :request do
       "id" => "inv-1",
       "number" => "INV-1000",
       "customerName" => "Ada",
+      "customerEmail" => "ada@example.com",
       "status" => "draft",
       "total" => { "minor" => 125000, "currency" => "THB", "exponent" => 2 },
       "issuedOn" => "2026-01-01",
@@ -230,14 +231,25 @@ RSpec.describe "Billing invoices", type: :request do
     expect(event.action).to eq("destroy")
   end
 
-  it "renders the Thai locale while keeping Gregorian wire dates" do
-    stub_invoices(items: [ fixture.fetch("items").first ], total: 1)
+  it "renders the Thai locale at the maximum page size while keeping Gregorian wire dates" do
+    items = fixture.fetch("items")
+    total = fixture.dig("pagination", "total")
+    stub_invoices(items: items, total: total)
 
-    get "/th/billing/invoices?per_page=100", headers: headers
+    expect do
+      get "/th/billing/invoices?per_page=100", headers: headers
+    end.to within_budgets("billing/invoices/index")
 
     expect(response).to have_http_status(:ok)
+    expect(response).to match_page_schema("billing/invoices/index")
+    expect(response).to be_within_props_budget("billing/invoices/index")
+    expect(response).to have_resolvable_hrefs("billing/invoices/index")
+    expect(response).to match_policy_capabilities("billing/invoices/index")
+
     page = PageMatchers.page_of(response)
     expect(page.dig("props", "app", "locale")).to eq("th")
+    expect(page.dig("props", "data", "items").length).to eq(100)
+    expect(page.dig("props", "data", "items", 0, "customerEmail")).to eq("ada@example.com")
     expect(page.dig("props", "data", "items", 0, "issuedOn")).to eq("2026-01-01")
     expect(page.dig("props", "nav").find { |entry| entry["key"] == "billing" }["label"])
       .to eq("การเรียกเก็บเงิน")
