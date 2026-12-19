@@ -76,6 +76,18 @@ RSpec.describe "Home page", type: :request do
     end
   end
 
+  it "links the billing module to its root only with the invoice read grant" do
+    get "/en", headers: auth_headers(grants: [ "billing:invoice:read" ])
+    page = JSON.parse(response.body[/<script[^>]*data-page="app"[^>]*>(.*?)<\/script>/m, 1])
+    entry = page.dig("props", "nav").find { |item| item["key"] == "billing" }
+    expect(entry["path"]).to eq("/en/billing/")
+    expect(entry["current"]).to be(false)
+
+    get "/en", headers: auth_headers(grants: [ "billing:invoice:create" ])
+    page = JSON.parse(response.body[/<script[^>]*data-page="app"[^>]*>(.*?)<\/script>/m, 1])
+    expect(page.dig("props", "nav").map { |item| item["key"] }).not_to include("billing")
+  end
+
   it "proves the page contract, budgets, URLs and capabilities" do
     expect { get "/en", headers: auth_headers }.to within_budgets("home/index")
     expect(response).to match_page_schema("home/index")
