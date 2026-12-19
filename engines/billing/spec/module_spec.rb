@@ -17,12 +17,15 @@ RSpec.describe "billing module" do
     expect(I18n.t("billing.nav.title", locale: :th, fallback: false)).to eq("การเรียกเก็บเงิน")
   end
 
-  it "declares the invoice read and create permissions" do
+  it "declares the invoice read, create, and delete permissions" do
     expect(YAML.safe_load_file(engine.root.join("config/permissions.yml")))
-      .to eq("billing" => { "invoice" => [ "read", "create" ] })
-    expect(entry.permission_keys).to eq([ "billing:invoice:read", "billing:invoice:create" ])
+      .to eq("billing" => { "invoice" => [ "read", "create", "delete" ] })
+    expect(entry.permission_keys).to eq(
+      [ "billing:invoice:read", "billing:invoice:create", "billing:invoice:delete" ]
+    )
     expect(RafeloTrials::Billing::Permissions::INVOICE_READ).to eq("billing:invoice:read")
     expect(RafeloTrials::Billing::Permissions::INVOICE_CREATE).to eq("billing:invoice:create")
+    expect(RafeloTrials::Billing::Permissions::INVOICE_DELETE).to eq("billing:invoice:delete")
   end
 
   it "mounts the invoices index as its root route" do
