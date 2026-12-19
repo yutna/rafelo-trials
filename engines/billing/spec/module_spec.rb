@@ -17,13 +17,16 @@ RSpec.describe "billing module" do
     expect(I18n.t("billing.nav.title", locale: :th, fallback: false)).to eq("การเรียกเก็บเงิน")
   end
 
-  it "declares an empty billing permission manifest" do
-    expect(YAML.safe_load_file(engine.root.join("config/permissions.yml"))).to eq("billing" => {})
-    expect(entry.permission_keys).to be_empty
+  it "declares the invoice read permission" do
+    expect(YAML.safe_load_file(engine.root.join("config/permissions.yml")))
+      .to eq("billing" => { "invoice" => [ "read" ] })
+    expect(entry.permission_keys).to eq([ "billing:invoice:read" ])
+    expect(RafeloTrials::Billing::Permissions::INVOICE_READ).to eq("billing:invoice:read")
   end
 
-  it "draws no routes yet" do
-    expect(engine.routes.routes).to be_empty
-    expect(entry.root_route?).to be(false)
+  it "mounts the invoices index as its root route" do
+    names = engine.routes.routes.map(&:name)
+    expect(names).to include("invoices", "root")
+    expect(entry.root_route?).to be(true)
   end
 end
