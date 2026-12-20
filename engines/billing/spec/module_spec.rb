@@ -1,4 +1,4 @@
-require "rails_helper"
+require_relative "rails_helper"
 
 RSpec.describe "Billing module" do
   let(:engine) { RafeloTrials::Billing::Engine }
