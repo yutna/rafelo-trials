@@ -20,6 +20,8 @@ module RafeloTrials
       end
 
       def update? = edit?
+
+      def destroy? = permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_DELETE)
     end
   end
 end

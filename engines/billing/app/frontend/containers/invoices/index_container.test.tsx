@@ -27,6 +27,7 @@ function container(allowed: boolean) {
         newHref="/en/billing/invoices/new"
         pagination={null}
         can={{ "invoice.create": { allowed, reason: allowed ? null : "forbidden" } }}
+        meta={{ formToken: "token-1" }}
       />
     </I18nProvider>
   );
