@@ -15,14 +15,17 @@ RSpec.describe RafeloTrials::Billing::Engine do
     expect(I18n.t("billing.nav.title", locale: :th)).to eq("การเรียกเก็บเงิน")
   end
 
-  it "declares its permission prefix and the invoice read and create permissions" do
+  it "declares its permission prefix and the invoice read, create, and delete permissions" do
     manifest = Rafelo::Core::PermissionManifest.load_file(described_class.root.join("config/permissions.yml").to_s)
 
     expect(manifest.prefixes).to eq([ "billing" ])
-    expect(manifest.keys).to eq([ "billing:invoice:read", "billing:invoice:create" ])
+    expect(manifest.keys).to eq([ "billing:invoice:read", "billing:invoice:create", "billing:invoice:delete" ])
+    expect(RafeloTrials::Billing::Permissions::INVOICE_READ).to eq("billing:invoice:read")
+    expect(RafeloTrials::Billing::Permissions::INVOICE_CREATE).to eq("billing:invoice:create")
+    expect(RafeloTrials::Billing::Permissions::INVOICE_DELETE).to eq("billing:invoice:delete")
   end
 
   it "has routes for its invoices page" do
-    expect(described_class.routes.routes.filter_map(&:name)).to include("invoices", "root")
+    expect(described_class.routes.routes.filter_map(&:name)).to include("invoices", "invoice", "new_invoice", "root")
   end
 end

@@ -15,6 +15,7 @@ async function renderEmptyScreen(locale: "en" | "th") {
         items={[]}
         indexHref={`/${locale}/billing/invoices`}
         newInvoiceHref={`/${locale}/billing/invoices/new`}
+        meta={{ formToken: "token" }}
         pagination={null}
         can={{}}
       />
