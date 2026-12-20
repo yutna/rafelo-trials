@@ -1,17 +1,11 @@
 import type { DataTableColumn } from "@design_system/data_table.types";
 
+import { Button } from "@design_system/button";
 import { DataTable } from "@design_system/data_table";
 import { formatDate, formatMoney } from "@design_system/formatters";
 import { useLocale } from "@design_system/i18n_provider";
 
-type Item = {
-  id: string;
-  number: string;
-  customerName: string;
-  status: string;
-  total: { minor: number; currency: string; exponent: number };
-  issuedOn: string;
-};
+import type { InvoiceListRow } from "./list.types";
 
 type Labels = {
   number: string;
@@ -19,6 +13,7 @@ type Labels = {
   status: string;
   total: string;
   issuedOn: string;
+  actions?: string;
 };
 
 export function InvoicesList({
@@ -26,14 +21,20 @@ export function InvoicesList({
   caption,
   labels,
   emptyLabel,
+  canDelete = false,
+  deleteLabel = "",
+  onDelete,
 }: {
-  items: Item[];
+  items: InvoiceListRow[];
   caption: string;
   labels: Labels;
   emptyLabel: string;
+  canDelete?: boolean;
+  deleteLabel?: string;
+  onDelete?: (invoice: InvoiceListRow) => void;
 }) {
   const { locale, timeZone } = useLocale();
-  const columns: DataTableColumn<Item>[] = [
+  const columns: DataTableColumn<InvoiceListRow>[] = [
     { accessorKey: "number", header: labels.number, enableSorting: false },
     { accessorKey: "customerName", header: labels.customer, enableSorting: false },
     { accessorKey: "status", header: labels.status, enableSorting: false },
@@ -57,6 +58,24 @@ export function InvoicesList({
       cell: ({ row }) => formatDate(row.original.issuedOn, locale, timeZone),
     },
   ];
+
+  if (canDelete) {
+    columns.push({
+      id: "actions",
+      header: labels.actions ?? "",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Button
+          testId={`billing.invoices.index.row.${row.original.id}.delete`}
+          variant="ghost"
+          className="text-danger"
+          onPress={() => onDelete?.(row.original)}
+        >
+          {deleteLabel}
+        </Button>
+      ),
+    });
+  }
 
   return (
     <DataTable
