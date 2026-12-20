@@ -31,6 +31,7 @@ module RafeloTrials::Billing
         id: row.fetch("id").to_s,
         number: row.fetch("number").to_s,
         customer_name: customer.fetch("name").to_s,
+        customer_email: row.fetch("customer_email").to_s,
         status: row.fetch("status").to_s,
         total_minor: row.fetch("total_minor").to_i,
         currency: row.fetch("currency").to_s,
