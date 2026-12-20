@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# CT-02/TS-07: contracts:check must fail when an id or *Id property is not a
+# string on the wire. Each case runs the generator's real entry point on a
+# temporary root; the legal root generates and checks clean, and every bad root
+# changes the id or *Id and must fail with the rule's own message. A *Id may be
+# a nullable string (an absent reference is null); an id may not. The nested
+# shapes the walker visits (array items, union members, record values) and the
+# empty root have one case each, so a refactor that stops recursing fails here.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+tsx="$root/node_modules/.bin/tsx"
+if [ ! -x "$tsx" ]; then
+  echo "contracts_canary: tsx is not installed at $tsx" >&2
+  exit 1
+fi
+
+work="$(mktemp -d "$root/tmp/contracts_canary.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+cases=0
+
+fail() {
+  echo "contracts_canary: $1" >&2
+  exit 1
+}
+
+write_page() {
+  local dir="$1" data="$2"
+  mkdir -p "$dir/app/frontend/pages/canary"
+  cat > "$dir/app/frontend/pages/canary/canary.schema.ts" <<TS
+import { definePage } from "@core/contracts/page_props.schema";
+import { z } from "zod";
+
+export const pageSchema = definePage({
+  data: $data,
+  query: z.object({}),
+  can: [] as const,
+  paginated: false,
+});
+TS
+}
+
+run_generate() {
+  (cd "$root" && "$tsx" --tsconfig tsconfig.tooling.json script/contracts/generate.mts --root "$1" 2>&1)
+}
+
+run_check() {
+  (cd "$root" && "$tsx" --tsconfig tsconfig.tooling.json script/contracts/generate.mts --check --root "$1" 2>&1)
+}
+
+check_bad() {
+  local name="$1" data="$2"
+  local bad="$work/bad-${name// /-}"
+  cp -R "$good" "$bad"
+  write_page "$bad" "$data"
+  if output="$(run_check "$bad")"; then
+    fail "a $name passed"
+  fi
+  if ! printf '%s\n' "$output" | grep -qF "must be a string"; then
+    printf '%s\n' "$output" >&2
+    fail "$name failed for another reason (wanted: must be a string)"
+  fi
+  cases=$((cases + 1))
+}
+
+# 1. A string id and a nullable string *Id generate and check clean.
+good="$work/good"
+write_page "$good" "z.object({ id: z.string(), managerId: z.string().nullable() })"
+if ! output="$(run_generate "$good")"; then
+  printf '%s\n' "$output" >&2
+  fail "the legal root did not generate"
+fi
+if ! output="$(run_check "$good")"; then
+  printf '%s\n' "$output" >&2
+  fail "the legal root failed"
+fi
+cases=$((cases + 1))
+
+# 2. The bad shapes fail with the rule's own message, before any output
+# check. The nested cases exercise each recursion branch: array items, anyOf
+# (a union), oneOf (a discriminated union) and additionalProperties (a record).
+check_bad "numeric id" "z.object({ id: z.int(), managerId: z.string().nullable() })"
+check_bad "nullable id" "z.object({ id: z.string().nullable(), managerId: z.string().nullable() })"
+check_bad "numeric *Id" "z.object({ id: z.string(), invoiceId: z.int() })"
+check_bad "nullable numeric *Id" "z.object({ id: z.string(), invoiceId: z.int().nullable() })"
+check_bad "nested array id" "z.object({ id: z.string(), items: z.array(z.object({ id: z.int() })) })"
+check_bad "union member id" \
+  "z.object({ id: z.string(), choice: z.union([z.object({ id: z.int() }), z.string()]) })"
+check_bad "discriminated union member id" \
+  "z.object({ id: z.string(), choice: z.discriminatedUnion(\"kind\", [z.object({ kind: z.literal(\"a\"), id: z.int() }), z.object({ kind: z.literal(\"b\"), id: z.string() })]) })"
+check_bad "record value id" \
+  "z.object({ id: z.string(), byKey: z.record(z.string(), z.object({ id: z.int() })) })"
+
+# 3. The empty root fails with the guard's own message, not a generated file.
+# The shared contract is the only output a root without page schemas has.
+empty="$work/empty"
+mkdir -p "$empty/config/contracts"
+cp "$good/config/contracts/_shared.json" "$empty/config/contracts/_shared.json"
+if output="$(run_check "$empty")"; then
+  fail "the empty root passed"
+fi
+if ! printf '%s\n' "$output" | grep -qF "no page schemas found"; then
+  printf '%s\n' "$output" >&2
+  fail "the empty root failed for another reason (wanted: no page schemas found)"
+fi
+cases=$((cases + 1))
+
+echo "contracts_canary: checked ${cases} case(s)"
