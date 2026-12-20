@@ -1,7 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { I18nProvider } from "@design_system/i18n_provider";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
 import { InvoicesList } from "./list";
 
@@ -12,6 +13,7 @@ const invoice = {
   status: "draft",
   total: { minor: 125000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-01",
+  deleteHref: "/en/billing/invoices/inv-1?page=1&per_page=25",
 };
 
 const labels = {
@@ -20,7 +22,29 @@ const labels = {
   status: "Status",
   total: "Total",
   issuedOn: "Issue date",
+  actions: "Actions",
 };
+
+function element(
+  items: (typeof invoice)[],
+  options: {
+    canDelete?: boolean;
+    deleteLabel?: string;
+    onDelete?: (row: typeof invoice) => void;
+  } = {},
+) {
+  return (
+    <InvoicesList
+      items={items}
+      caption="Invoices"
+      labels={labels}
+      emptyLabel="No invoices yet."
+      canDelete={options.canDelete}
+      deleteLabel={options.deleteLabel}
+      onDelete={options.onDelete}
+    />
+  );
+}
 
 describe("InvoicesList", () => {
   it("renders the five invoice fields in a design-system data table", async () => {
@@ -56,6 +80,7 @@ describe("InvoicesList", () => {
     expect(
       screen.getByTestId("billing.invoices.index.table.cell.inv-1.issuedOn"),
     ).toHaveTextContent("2026");
+    expect(screen.queryByTestId("billing.invoices.index.row.inv-1.delete")).toBeNull();
   });
 
   it("renders the empty state with the translated label", async () => {
@@ -85,5 +110,20 @@ describe("InvoicesList", () => {
     expect(
       screen.getByTestId("billing.invoices.index.table.cell.inv-1.issuedOn"),
     ).toHaveTextContent("2569");
+  });
+
+  it("hides the delete control without the capability and reports the row when allowed", async () => {
+    const onDelete = vi.fn();
+    const view = render(element([invoice], { canDelete: false, onDelete }));
+    await screen.findByTestId("billing.invoices.index.table");
+    expect(screen.queryByTestId("billing.invoices.index.row.inv-1.delete")).toBeNull();
+
+    view.rerender(element([invoice], { canDelete: true, deleteLabel: "Delete", onDelete }));
+
+    const deleteButton = await screen.findByTestId("billing.invoices.index.row.inv-1.delete");
+    expect(deleteButton).toBeVisible();
+    expect(deleteButton).toHaveTextContent("Delete");
+    await userEvent.click(deleteButton);
+    expect(onDelete).toHaveBeenCalledWith(invoice);
   });
 });
