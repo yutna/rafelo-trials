@@ -8,6 +8,7 @@ type Item = {
   id: string;
   number: string;
   customerName: string;
+  customerEmail: string;
   status: string;
   total: { minor: number; currency: string; exponent: number };
   issuedOn: string;
@@ -35,7 +36,22 @@ export function InvoicesList({
   const { locale, timeZone } = useLocale();
   const columns: DataTableColumn<Item>[] = [
     { accessorKey: "number", header: labels.number, enableSorting: false },
-    { accessorKey: "customerName", header: labels.customer, enableSorting: false },
+    {
+      accessorKey: "customerName",
+      header: labels.customer,
+      enableSorting: false,
+      cell: ({ row }) => (
+        <>
+          <span className="block">{row.original.customerName}</span>
+          <span
+            className="block text-muted-foreground"
+            data-testid={`billing.invoices.index.row.${row.original.id}.customer_email`}
+          >
+            {row.original.customerEmail}
+          </span>
+        </>
+      ),
+    },
     { accessorKey: "status", header: labels.status, enableSorting: false },
     {
       id: "total",
