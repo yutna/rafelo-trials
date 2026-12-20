@@ -35,6 +35,7 @@ function screenElement(allowed: boolean) {
       <InvoicesIndexScreen
         items={[invoice]}
         indexHref="/en/billing/invoices"
+        newHref="/en/billing/invoices/new"
         pagination={null}
         can={{ "invoice.delete": { allowed, reason: allowed ? null : "forbidden" } }}
         meta={{ formToken: "token-1" }}
@@ -50,6 +51,7 @@ async function renderEmptyScreen(locale: "en" | "th") {
       <InvoicesIndexScreen
         items={[]}
         indexHref={`/${locale}/billing/invoices`}
+        newHref={`/${locale}/billing/invoices/new`}
         pagination={null}
         can={{}}
         meta={{ formToken: "token-1" }}

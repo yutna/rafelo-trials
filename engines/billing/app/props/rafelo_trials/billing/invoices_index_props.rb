@@ -3,6 +3,7 @@
 module RafeloTrials::Billing
   class InvoicesIndexProps < Rafelo::Core::PageProps
     policy_class RafeloTrials::Billing::InvoicePolicy
+    capability RafeloTrials::Billing::Permissions::INVOICE_CREATE, :create?
     capability RafeloTrials::Billing::Permissions::INVOICE_DELETE, :destroy?
 
     def initialize(context:, items:, total:, query:)
@@ -27,7 +28,8 @@ module RafeloTrials::Billing
       {
         data: {
           items: @items,
-          index_href: context.urls.route(:billing, :invoices)
+          index_href: context.urls.route(:billing, :invoices),
+          new_href: context.urls.route(:billing, :new_invoice)
         },
         meta: { form_token: Rafelo::Core::FormToken.issue(session_id: context.session_id) },
         query: @query.to_h,
@@ -38,7 +40,10 @@ module RafeloTrials::Billing
           total: @total,
           page_count: @total.zero? ? 0 : (@total.to_f / @query.per_page).ceil
         },
-        can: capabilities(RafeloTrials::Billing::Permissions::INVOICE_DELETE)
+        can: capabilities(
+          RafeloTrials::Billing::Permissions::INVOICE_CREATE,
+          RafeloTrials::Billing::Permissions::INVOICE_DELETE
+        )
       }
     end
   end
