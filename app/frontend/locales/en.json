@@ -50,6 +50,7 @@
     "search": "Search",
     "open": "Open",
     "paid": "Paid",
+    "overdue": "Overdue",
     "archive": "Archive",
     "delete": "Delete",
     "pending_delete": "Delete (pending)",
