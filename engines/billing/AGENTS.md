@@ -8,11 +8,13 @@ permission prefix `billing`, and navigation metadata (label key
 - Its declared dependencies are `engines/core` and `engines/design_system`.
 - Its public surface is `engines/billing/app/public/` and
   `engines/billing/app/frontend/public/`; everything else is private.
-- It has a read-only invoices index page at the engine's `root` route and
+- It has an invoices index page at the engine's `root` route and
   `/billing/invoices`, gated by the `billing:invoice:read` permission declared
-  in `engines/billing/config/permissions.yml`. The gateway in
-  `engines/billing/app/gateways/` calls the `api` upstream's `invoices`
-  endpoint. It has no write actions, show page, or export.
+  in `engines/billing/config/permissions.yml`. A viewer with
+  `billing:invoice:delete` can delete an invoice from its row after confirming.
+  The gateway in `engines/billing/app/gateways/` calls the `api` upstream's
+  `invoices` endpoint (`GET /invoices` and `DELETE /invoices/:id`). It has no
+  show page, create or edit actions, or export.
 
 Read the root AGENTS.md first. This module follows the app layering: pages
 render one screen, containers own hooks and state, components stay

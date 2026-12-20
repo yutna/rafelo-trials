@@ -1,5 +1,6 @@
 import type { DataTableColumn } from "@design_system/data_table.types";
 
+import { Button } from "@design_system/button";
 import { DataTable } from "@design_system/data_table";
 import { formatDate, formatMoney } from "@design_system/formatters";
 import { useLocale } from "@design_system/i18n_provider";
@@ -20,6 +21,8 @@ type Labels = {
   status: string;
   total: string;
   issuedOn: string;
+  actions: string;
+  delete: string;
 };
 
 function statusTone(status: string): "neutral" | "success" | "warning" {
@@ -33,13 +36,31 @@ export function InvoicesList({
   caption,
   labels,
   emptyLabel,
+  canDelete,
+  onDeleteRequest,
 }: {
   items: Item[];
   caption: string;
   labels: Labels;
   emptyLabel: string;
+  canDelete: boolean;
+  onDeleteRequest: (item: Item) => void;
 }) {
   const { locale, timeZone } = useLocale();
+  const deleteColumn: DataTableColumn<Item> = {
+    id: "actions",
+    header: labels.actions,
+    enableSorting: false,
+    cell: ({ row }) => (
+      <Button
+        testId={`billing.invoices.index.delete.${row.original.id}`}
+        variant="danger"
+        onPress={() => onDeleteRequest(row.original)}
+      >
+        {labels.delete}
+      </Button>
+    ),
+  };
   const columns: DataTableColumn<Item>[] = [
     { accessorKey: "number", header: labels.number, enableSorting: false },
     { accessorKey: "customerName", header: labels.customer, enableSorting: false },
@@ -74,6 +95,7 @@ export function InvoicesList({
       enableSorting: false,
       cell: ({ row }) => formatDate(row.original.issuedOn, locale, timeZone),
     },
+    ...(canDelete ? [deleteColumn] : []),
   ];
 
   return (
