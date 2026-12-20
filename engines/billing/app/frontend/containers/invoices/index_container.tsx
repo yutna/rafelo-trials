@@ -6,6 +6,7 @@ import { useDeleteInvoice } from "@billing/hooks/invoices/use_delete_invoice";
 import { useBillingTranslation } from "@billing/i18n";
 import { useUiState } from "@core/lib/use_ui_state";
 import { ConfirmDialog } from "@design_system/confirm_dialog";
+import { Link } from "@design_system/link";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
 
@@ -33,6 +34,7 @@ type PendingDelete = {
 type Props = {
   items: InvoiceListRow[];
   indexHref: Href;
+  newInvoiceHref: Href;
   meta: { formToken: string };
   pagination: PaginationData | null;
   can: Record<string, { allowed: boolean; reason: string | null }>;
@@ -42,6 +44,7 @@ type Props = {
 export function InvoicesIndexContainer({
   items,
   indexHref,
+  newInvoiceHref,
   meta,
   pagination,
   can,
@@ -68,6 +71,15 @@ export function InvoicesIndexContainer({
         <h1 className="text-display font-semibold" data-testid="billing.invoices.index.title">
           {t("invoices.title")}
         </h1>
+        {can["invoice.create"]?.allowed ? (
+          <Link
+            testId="billing.invoices.index.new.link"
+            href={newInvoiceHref}
+            className="rounded-card bg-primary px-4 py-2 text-white"
+          >
+            <span data-testid="billing.invoices.index.new">{t("invoices.new")}</span>
+          </Link>
+        ) : null}
       </div>
       {errors.base ? (
         <p

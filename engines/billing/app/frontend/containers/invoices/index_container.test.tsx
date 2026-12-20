@@ -11,6 +11,11 @@ const inertia = vi.hoisted(() => ({
 }));
 
 vi.mock("@inertiajs/react", () => ({
+  Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
   router: {
     get: inertia.get,
     delete: inertia.delete,
@@ -45,6 +50,7 @@ async function initBilling() {
     {
       invoices: {
         title: "Invoices",
+        new: "New invoice",
         number: "Invoice number",
         customer: "Customer name",
         status: "Status",
@@ -70,16 +76,28 @@ async function initBilling() {
   await i18next.changeLanguage("en");
 }
 
-function element(options: { canDelete?: boolean; errors?: Record<string, string> } = {}) {
+function element(
+  options: {
+    canCreate?: boolean;
+    canDelete?: boolean;
+    errors?: Record<string, string>;
+  } = {},
+) {
+  const canCreate = options.canCreate ?? false;
   const canDelete = options.canDelete ?? false;
   return (
     <I18nProvider locale="en" timeZone="UTC">
       <InvoicesIndexContainer
         items={[invoice]}
         indexHref="/en/billing/invoices"
+        newInvoiceHref="/en/billing/invoices/new"
         meta={{ formToken: "token-1" }}
         pagination={null}
         can={{
+          "invoice.create": {
+            allowed: canCreate,
+            reason: canCreate ? null : "forbidden",
+          },
           "invoice.delete": {
             allowed: canDelete,
             reason: canDelete ? null : "forbidden",
@@ -91,7 +109,13 @@ function element(options: { canDelete?: boolean; errors?: Record<string, string>
   );
 }
 
-function renderContainer(options: { canDelete?: boolean; errors?: Record<string, string> } = {}) {
+function renderContainer(
+  options: {
+    canCreate?: boolean;
+    canDelete?: boolean;
+    errors?: Record<string, string>;
+  } = {},
+) {
   return render(element(options));
 }
 
@@ -100,6 +124,22 @@ describe("InvoicesIndexContainer", () => {
     await initBilling();
     inertia.get.mockClear();
     inertia.delete.mockClear();
+  });
+
+  it("offers the new invoice link when the viewer may create invoices", async () => {
+    renderContainer({ canCreate: true });
+
+    await screen.findByTestId("billing.invoices.index.table");
+    const link = screen.getByTestId("billing.invoices.index.new.link");
+    expect(link).toHaveAttribute("href", "/en/billing/invoices/new");
+    expect(screen.getByTestId("billing.invoices.index.new")).toHaveTextContent("New invoice");
+  });
+
+  it("hides the new invoice link when the viewer may not create invoices", async () => {
+    renderContainer({ canCreate: false });
+
+    await screen.findByTestId("billing.invoices.index.table");
+    expect(screen.queryByTestId("billing.invoices.index.new.link")).toBeNull();
   });
 
   it("hides the delete control when the capability is not allowed", async () => {

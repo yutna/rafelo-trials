@@ -9,7 +9,7 @@ module RafeloTrials::Billing
     def show? = index?
 
     def new?
-      index?
+      permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_CREATE)
     end
 
     def create? = new?

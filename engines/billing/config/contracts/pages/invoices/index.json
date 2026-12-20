@@ -88,11 +88,15 @@
         },
         "indexHref": {
           "type": "string"
+        },
+        "newInvoiceHref": {
+          "type": "string"
         }
       },
       "required": [
         "items",
-        "indexHref"
+        "indexHref",
+        "newInvoiceHref"
       ],
       "additionalProperties": false
     },
@@ -240,6 +244,25 @@
     "can": {
       "type": "object",
       "properties": {
+        "invoice.create": {
+          "type": "object",
+          "properties": {
+            "allowed": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "allowed",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
         "invoice.delete": {
           "type": "object",
           "properties": {
@@ -261,6 +284,7 @@
         }
       },
       "required": [
+        "invoice.create",
         "invoice.delete"
       ],
       "additionalProperties": false
