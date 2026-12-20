@@ -1,8 +1,11 @@
 import "@testing-library/jest-dom/vitest";
+import en from "@billing/locales/en.json";
+import th from "@billing/locales/th.json";
 import { I18nProvider } from "@design_system/i18n_provider";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import i18next from "i18next";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const inertia = vi.hoisted(() => ({
   delete: vi.fn(),
@@ -13,12 +16,13 @@ vi.mock("@inertiajs/react", () => ({
   router: { delete: inertia.delete, get: inertia.get },
 }));
 
-import { InvoicesIndexScreen } from "./index_screen";
+import { InvoicesIndexScreen } from "@billing/screens/invoices/index_screen";
 
 const invoice = {
   id: "inv-1",
   number: "INV-1000",
   customerName: "Ada",
+  customerEmail: "ada@example.com",
   status: "draft",
   total: { minor: 125000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-01",
@@ -39,10 +43,50 @@ function screenElement(allowed: boolean) {
   );
 }
 
+async function renderEmptyScreen(locale: "en" | "th") {
+  await i18next.changeLanguage(locale);
+  render(
+    <I18nProvider locale={locale} timeZone={locale === "th" ? "Asia/Bangkok" : "UTC"}>
+      <InvoicesIndexScreen
+        items={[]}
+        indexHref={`/${locale}/billing/invoices`}
+        pagination={null}
+        can={{}}
+        meta={{ formToken: "token-1" }}
+      />
+    </I18nProvider>,
+  );
+}
+
 describe("InvoicesIndexScreen", () => {
+  beforeAll(async () => {
+    await i18next.init({
+      lng: "en",
+      fallbackLng: "en",
+      interpolation: { escapeValue: false },
+      resources: { en: { billing: en }, th: { billing: th } },
+    });
+  });
+
   beforeEach(() => {
     inertia.delete.mockClear();
     inertia.get.mockClear();
+  });
+
+  it("shows the English empty message from the catalog", async () => {
+    await renderEmptyScreen("en");
+
+    expect(await screen.findByTestId("billing.invoices.index.table.empty")).toHaveTextContent(
+      "No invoices yet.",
+    );
+  });
+
+  it("shows the Thai empty message from the catalog", async () => {
+    await renderEmptyScreen("th");
+
+    expect(await screen.findByTestId("billing.invoices.index.table.empty")).toHaveTextContent(
+      "ยังไม่มีใบแจ้งหนี้",
+    );
   });
 
   it("confirms before deleting and sends the form token", async () => {

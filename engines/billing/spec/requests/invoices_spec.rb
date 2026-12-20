@@ -57,6 +57,7 @@ RSpec.describe "billing/invoices", type: :request do
       "id" => "inv-1",
       "number" => "INV-1000",
       "customerName" => "Ada",
+      "customerEmail" => "ada@example.com",
       "status" => "draft",
       "total" => { "minor" => 125_000, "currency" => "THB", "exponent" => 2 },
       "issuedOn" => "2026-01-01",
@@ -71,15 +72,32 @@ RSpec.describe "billing/invoices", type: :request do
     )
   end
 
-  it "renders the page under the Thai locale with the wire date still Gregorian" do
-    stub_invoices
+  it "renders the page under the Thai locale at the maximum page size with the wire date still Gregorian" do
+    fixture = index_fixture
+    items = fixture.fetch("items")
+    total = fixture.dig("pagination", "total")
+    headers = auth_headers(grants: [ read_permission ])
+    stub_request(:get, "#{upstream_base_url}/invoices")
+      .with(query: { page: "1", per_page: Rafelo::Core::ListQuery.max_per_page.to_s })
+      .to_return(
+        status: 200,
+        body: { items: items, pagination: { total: total } }.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
 
-    get "/th/billing/invoices", headers: headers
+    expect {
+      get "/th/billing/invoices?per_page=#{Rafelo::Core::ListQuery.max_per_page}", headers: headers
+    }.to within_budgets("billing/invoices/index")
 
     expect(response).to have_http_status(:ok)
     expect(response).to match_page_schema("billing/invoices/index")
+    expect(response).to be_within_props_budget("billing/invoices/index")
+    expect(response).to have_resolvable_hrefs("billing/invoices/index")
+    expect(response).to match_policy_capabilities("billing/invoices/index")
     page = PageMatchers.page_of(response)
     expect(page["component"]).to eq("billing/invoices/index")
+    expect(page.dig("props", "data", "items").length).to eq(Rafelo::Core::ListQuery.max_per_page)
+    expect(page.dig("props", "data", "items").first.fetch("customerEmail")).to eq("ada@example.com")
     expect(page.dig("props", "data", "items").first.fetch("issuedOn")).to eq("2026-01-01")
     expect(page.dig("props", "data", "items").first.fetch("deleteHref")).to eq(
       "/th/billing/invoices/inv-1"
