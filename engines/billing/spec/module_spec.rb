@@ -16,17 +16,16 @@ RSpec.describe "Billing module" do
     expect(I18n.t("billing.nav.title", locale: :th)).to eq("การเรียกเก็บเงิน")
   end
 
-  it "declares its permission prefix with no placeholder resource" do
+  it "declares its permission prefix and the invoice read permission" do
     manifest = Rafelo::Core::PermissionManifest.load_file(
       engine.root.join("config/permissions.yml").to_s
     )
 
     expect(manifest.prefixes).to eq([ "billing" ])
-    expect(manifest.keys).to be_empty
+    expect(manifest.keys).to eq([ "billing:invoice:read" ])
   end
 
-  it "has no root route or pages yet" do
-    expect(entry.root_route?).to be(false)
-    expect(engine.routes.routes).to be_empty
+  it "has routes for its invoices page" do
+    expect(engine.routes.routes.filter_map(&:name)).to include("invoices", "root")
   end
 end
