@@ -11,6 +11,9 @@ const EN = {
   "menu.edit": "Edit",
   "pagination.label": "Orders pages",
   "chart.empty": "",
+  "status_badge.neutral": "Open",
+  "status_badge.success": "Paid",
+  "status_badge.warning": "Overdue",
 } as const;
 
 type TestNameKey = keyof typeof EN;
