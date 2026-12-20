@@ -13,10 +13,12 @@ export const pageSchema = definePage({
         status: z.string(),
         total: moneySchema,
         issuedOn: z.string(),
+        deleteHref: hrefSchema,
       }),
     ),
     indexHref: hrefSchema,
   }),
+  meta: z.object({ formToken: z.string() }),
   query: z.object({
     page: z.number().int(),
     perPage: z.number().int(),
@@ -25,5 +27,5 @@ export const pageSchema = definePage({
     filters: z.record(z.string(), z.string()),
     cursor: z.string().nullable(),
   }),
-  can: [] as const,
+  can: ["invoice.delete"] as const,
 });

@@ -2,19 +2,12 @@
 
 module RafeloTrials::Billing
   class InvoicesIndexProps < Rafelo::Core::PageProps
+    policy_class RafeloTrials::Billing::InvoicePolicy
+    capability RafeloTrials::Billing::Permissions::INVOICE_DELETE, :destroy?
+
     def initialize(context:, items:, total:, query:)
       super(context: context)
-      @items = Array(items).map do |invoice|
-        {
-          "id" => invoice.id.to_s,
-          "number" => invoice.number.to_s,
-          "customerName" => invoice.customer_name.to_s,
-          "customerEmail" => invoice.customer_email.to_s,
-          "status" => invoice.status.to_s,
-          "total" => Rafelo::Core::Money.wire(invoice.total_minor, invoice.currency),
-          "issuedOn" => invoice.issued_on.to_s
-        }
-      end
+      @invoices = Array(items)
       @total = total.to_i
       @query = query
     end
@@ -22,10 +15,10 @@ module RafeloTrials::Billing
     def envelope
       {
         data: {
-          items: @items,
+          items: @invoices.map { |invoice| row(invoice) },
           indexHref: context.urls.route(:billing, :invoices)
         },
-        meta: {},
+        meta: { formToken: Rafelo::Core::FormToken.issue(session_id: context.session_id) },
         query: @query.to_h,
         pagination: {
           kind: "offset",
@@ -34,8 +27,34 @@ module RafeloTrials::Billing
           total: @total,
           pageCount: @total.zero? ? 0 : (@total.to_f / @query.per_page).ceil
         },
-        can: {}
+        can: capabilities(RafeloTrials::Billing::Permissions::INVOICE_DELETE)
       }
+    end
+
+    private
+
+    def row(invoice)
+      {
+        id: invoice.id.to_s,
+        number: invoice.number.to_s,
+        customerName: invoice.customer_name.to_s,
+        customerEmail: invoice.customer_email.to_s,
+        status: invoice.status.to_s,
+        total: Rafelo::Core::Money.wire(invoice.total_minor, invoice.currency),
+        issuedOn: invoice.issued_on.to_s,
+        deleteHref: context.urls.route(:billing, :invoice, id: invoice.id, **list_params)
+      }
+    end
+
+    def list_params
+      query_params = {
+        page: @query.page,
+        per_page: @query.per_page,
+        sort: @query.sort,
+        direction: @query.direction
+      }
+      @query.filters.each { |key, value| query_params[key.to_sym] = value }
+      query_params
     end
   end
 end

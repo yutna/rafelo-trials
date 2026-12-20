@@ -14,6 +14,7 @@ async function renderEmptyScreen(locale: "en" | "th") {
       <InvoicesIndexScreen
         items={[]}
         indexHref={`/${locale}/billing/invoices`}
+        meta={{ formToken: "token" }}
         pagination={null}
         can={{}}
       />
