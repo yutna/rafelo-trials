@@ -12,7 +12,13 @@ permission prefix `billing`, and navigation metadata (label key
   `/billing/invoices`, gated by the `billing:invoice:read` permission declared
   in `engines/billing/config/permissions.yml`. The gateway in
   `engines/billing/app/gateways/` calls the `api` upstream's `invoices`
-  endpoint. It has no write actions, show page, or export.
+  endpoint.
+- It has an invoice create slice at `/billing/invoices/new` and
+  `POST /billing/invoices`, gated by `billing:invoice:create`. The form asks
+  for customer name, status (`open`, `paid`, or `cancelled`), and total minor
+  units (THB); saving redirects to the list with a notice, and invalid input or
+  an upstream `422` redirects back to the form with translated field errors.
+- It has no show page, edit/update action, delete action, or export.
 
 Read the root AGENTS.md first. This module follows the app layering: pages
 render one screen, containers own hooks and state, components stay
