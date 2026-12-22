@@ -17,6 +17,12 @@ th:
       save: "บันทึก"
       back: "กลับไปยังใบแจ้งหนี้"
       created: "สร้างใบแจ้งหนี้ %{number} แล้ว"
+      actions: "การดำเนินการ"
+      delete: "ลบ"
+      delete_confirm_title: "ลบใบแจ้งหนี้หรือไม่"
+      delete_confirm_message: "ลบใบแจ้งหนี้ %{number} หรือไม่ การกระทำนี้ไม่สามารถย้อนกลับได้"
+      cancel: "ยกเลิก"
+      deleted: "ลบใบแจ้งหนี้แล้ว"
       total_hint: "จำนวนเต็มในหน่วยย่อยของเงิน (สตางค์ THB)"
       statuses:
         open: "เปิด"
