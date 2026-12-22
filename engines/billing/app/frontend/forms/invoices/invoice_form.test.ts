@@ -71,6 +71,8 @@ describe("InvoiceForm", () => {
   });
 
   it("returns no payload while issues remain", () => {
-    expect(InvoiceForm.fromPlain({ ...valid, customerName: "", total: "many" }).toPayload()).toBeNull();
+    expect(
+      InvoiceForm.fromPlain({ ...valid, customerName: "", total: "many" }).toPayload(),
+    ).toBeNull();
   });
 });

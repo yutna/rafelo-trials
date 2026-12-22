@@ -81,9 +81,7 @@ describe("InvoicesNewScreen", () => {
   it("focuses the first invalid field when the server 303 renders errors", async () => {
     render(screenElement({ customerName: "can't be blank" }));
 
-    await waitFor(() =>
-      expect(screen.getByTestId("billing.invoices.form.customer")).toHaveFocus(),
-    );
+    await waitFor(() => expect(screen.getByTestId("billing.invoices.form.customer")).toHaveFocus());
     expect(screen.getByTestId("billing.invoices.form.customer.error")).toHaveTextContent(
       "can't be blank",
     );

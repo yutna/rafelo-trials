@@ -120,9 +120,7 @@ describe("InvoicesNewContainer", () => {
 
     expect(inertia.transform).not.toHaveBeenCalled();
     expect(inertia.post).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(screen.getByTestId("billing.invoices.form.customer")).toHaveFocus(),
-    );
+    await waitFor(() => expect(screen.getByTestId("billing.invoices.form.customer")).toHaveFocus());
     expect(screen.getByTestId("billing.invoices.form.customer.error")).toHaveTextContent(
       "can't be blank",
     );
@@ -150,9 +148,7 @@ describe("InvoicesNewContainer", () => {
       }),
     );
 
-    await waitFor(() =>
-      expect(screen.getByTestId("billing.invoices.form.customer")).toHaveFocus(),
-    );
+    await waitFor(() => expect(screen.getByTestId("billing.invoices.form.customer")).toHaveFocus());
     expect(screen.getByTestId("billing.invoices.form.status.error")).toHaveTextContent(
       "is not valid",
     );
@@ -167,9 +163,7 @@ describe("InvoicesNewContainer", () => {
 
     view.rerender(container({ status: "is not valid" }));
 
-    await waitFor(() =>
-      expect(screen.getByTestId("billing.invoices.form.status")).toHaveFocus(),
-    );
+    await waitFor(() => expect(screen.getByTestId("billing.invoices.form.status")).toHaveFocus());
   });
 
   it("focuses the error summary when only the base error is set", async () => {
