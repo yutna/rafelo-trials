@@ -1,0 +1,478 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# TS-07: one case per row of the cache key case table in
+# docs/architecture/09_enforcement.md, named with the row ID first. Each case
+# counts once; the guard runs as CI runs it, through --root.
+
+require "fileutils"
+require "open3"
+require "rbconfig"
+require "tmpdir"
+require "yaml"
+
+ROOT = File.expand_path("../..", __dir__)
+GUARD = File.join(ROOT, "script", "ci", "cache_keys")
+BASE_KEY = "key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-suffix"
+BASE_RESTORE = "key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-"
+
+class Failure < StandardError; end
+
+$cases = 0
+$names = []
+$failures = []
+
+def check(name)
+  $cases += 1
+  $names << name
+  yield
+rescue Failure => error
+  $failures << "#{name}: #{error.message}"
+end
+
+def fail!(message)
+  raise Failure, message
+end
+
+def clean_dir
+  Dir.mktmpdir("cache-keys-canary-") do |dir|
+    yield dir
+  end
+end
+
+def write_workflow(dir, steps:, job_env: nil, workflow_env: nil, matrix: nil)
+  job = { "runs-on" => "ubuntu-latest", "steps" => steps }
+  job["env"] = job_env if job_env
+  job["strategy"] = { "matrix" => matrix } unless matrix.nil?
+  workflow = { "name" => "CI", "on" => "push", "jobs" => { "test" => job } }
+  workflow["env"] = workflow_env if workflow_env
+  FileUtils.mkdir_p(File.join(dir, ".github", "workflows"))
+  File.write(File.join(dir, ".github", "workflows", "ci.yml"), YAML.dump(workflow))
+end
+
+def write_action(dir, steps:)
+  FileUtils.mkdir_p(File.join(dir, ".github", "actions", "demo"))
+  File.write(
+    File.join(dir, ".github", "actions", "demo", "action.yml"),
+    YAML.dump({ "name" => "Demo", "runs" => { "using" => "composite", "steps" => steps } })
+  )
+  # The guard requires at least one workflow file even when actions are checked.
+  write_workflow(dir, steps: [ { "name" => "Noop", "run" => "true" } ])
+end
+
+def cache_step(name: "Cache", uses: "actions/cache@v6", key: BASE_KEY, path: "tmp/cache",
+               restore_keys: BASE_RESTORE, env: nil, id: nil, with_present: true)
+  step = { "name" => name, "uses" => uses }
+  step["id"] = id if id
+  step["env"] = env if env
+  if with_present
+    with = {}
+    with["path"] = path unless path.nil?
+    with["key"] = key unless key.nil?
+    with["restore-keys"] = restore_keys unless restore_keys.nil?
+    step["with"] = with
+  end
+  step
+end
+
+def run_guard(dir)
+  Open3.capture2e(RbConfig.ruby, GUARD, "--root", dir)
+end
+
+def expect_pass(dir)
+  output, status = run_guard(dir)
+  fail!("expected pass but guard failed:\n#{output}") unless status.success?
+end
+
+def error_lines(output)
+  output.lines.map(&:strip).select do |line|
+    line.start_with?("cache_keys: ") && !line.match?(/\Acache_keys: checked \d+ cache step\(s\)/)
+  end
+end
+
+def expect_fail(dir, messages)
+  output, status = run_guard(dir)
+  fail!("expected failure but guard passed:\n#{output}") if status.success?
+  errors = error_lines(output)
+  if errors.length != messages.length
+    fail!("expected #{messages.length} error(s) #{messages.inspect}, got #{errors.inspect}:\n#{output}")
+  end
+  messages.each do |message|
+    unless errors.any? { |line| line.include?(message) }
+      fail!("missing #{message.inspect} in #{errors.inspect}:\n#{output}")
+    end
+  end
+end
+
+def pass_workflow(key: BASE_KEY, restore_keys: BASE_RESTORE, path: "tmp/cache", env: nil,
+                  job_env: nil, workflow_env: nil, matrix: nil)
+  clean_dir do |dir|
+    write_workflow(
+      dir, steps: [ cache_step(key: key, restore_keys: restore_keys, path: path, env: env) ],
+      job_env: job_env, workflow_env: workflow_env, matrix: matrix
+    )
+    yield dir
+  end
+end
+
+def fail_workflow(messages, key: BASE_KEY, restore_keys: BASE_RESTORE, path: "tmp/cache", env: nil,
+                  job_env: nil, workflow_env: nil, matrix: nil, step: nil)
+  clean_dir do |dir|
+    steps = step ? [ step ] : [ cache_step(key: key, restore_keys: restore_keys, path: path, env: env) ]
+    write_workflow(dir, steps: steps, job_env: job_env, workflow_env: workflow_env, matrix: matrix)
+    expect_fail(dir, messages)
+  end
+end
+
+def o2_case(label, expression, env: nil)
+  check("O2 #{label}") do
+    clean_dir do |dir|
+      write_workflow(dir, steps: [
+        cache_step(key: "${{ #{expression} }}", restore_keys: nil, env: env)
+      ])
+      expect_fail(dir, [
+        "hash and OS must each be a whole ${{ }} expression (hashFiles('…'), runner.os, " \
+        "matrix.os or env.NAME); ${{ #{expression} }} uses one inside an expression the guard does not evaluate"
+      ])
+    end
+  end
+end
+
+check("U1 cache steps are the named actions in the documented paths; empty roots abort with checked 0") do
+  clean_dir { |dir| expect_fail(dir, [ "no workflow under" ]) }
+  clean_dir do |dir|
+    write_workflow(dir, steps: [ { "name" => "Other", "uses" => "actions/setup-node@v4", "with" => {} } ])
+    expect_fail(dir, [ "no actions/cache step under" ])
+  end
+end
+
+check("U2 a cache step without with: fails") do
+  fail_workflow([ "has no with:" ], step: cache_step(with_present: false))
+end
+
+check("P1 literal text is not evaluated; quotes and non-string values split as literals") do
+  pass_workflow(
+    key: "literal-runner.os-hashFiles('Gemfile.lock')-${{ runner.os }}-${{ 'rock ''n'' roll' }}-" \
+         "${{ env.NODE_VERSION }}-${{ hashFiles('Gemfile.lock') }}-suffix",
+    restore_keys: "literal-runner.os-hashFiles('Gemfile.lock')-${{ runner.os }}-${{ 'rock ''n'' roll' }}-" \
+                  "${{ env.NODE_VERSION }}-${{ hashFiles('Gemfile.lock') }}-",
+    env: { "NODE_VERSION" => 24 }
+  ) { |dir| expect_pass(dir) }
+end
+
+check("P2 an unclosed expression or string literal fails as unreadable") do
+  fail_workflow([ "has an unreadable ${{ }} expression (unterminated ${{ }} expression)" ],
+                key: "${{ hashFiles('Gemfile.lock')")
+  fail_workflow([ "has an unreadable ${{ }} expression (unterminated string literal)" ],
+                key: "${{ hashFiles('Gemfile.lock) }}")
+end
+
+check("P3 double quotes outside a single-quoted string fail") do
+  fail_workflow([ "double-quoted strings are not allowed; use single quotes" ],
+                key: "${{ \"Gemfile.lock\" }}")
+end
+
+check("P4 accepted forms ignore whitespace and case; env names match exactly") do
+  pass_workflow(
+    key: "key-${{ Runner . OS }}-${{ HASHFILES( 'Gemfile.lock' ) }}-suffix",
+    restore_keys: "key-${{ Runner . OS }}-${{ HASHFILES( 'Gemfile.lock' ) }}-"
+  ) { |dir| expect_pass(dir) }
+end
+
+check("A1 a hashFiles() with string literal arguments is a hash with normalized path identity") do
+  pass_workflow(
+    key: "key-${{ runner.os }}-${{ hashFiles('./Gemfile.lock', 'config/../package-lock.json') }}-suffix",
+    restore_keys: "key-${{ runner.os }}-${{ hashFiles('package-lock.json', 'Gemfile.lock') }}-"
+  ) { |dir| expect_pass(dir) }
+end
+
+check("A2 hashFiles() with no argument or a non-literal argument contributes nothing and fails") do
+  fail_workflow([ "must use hashFiles() with a literal path in its key" ],
+                key: "key-${{ runner.os }}-${{ hashFiles() }}",
+                restore_keys: "key-${{ runner.os }}-")
+  fail_workflow([ "must use hashFiles() with a literal path in its key" ],
+                key: "key-${{ runner.os }}-${{ hashFiles(env.LOCK) }}",
+                restore_keys: "key-${{ runner.os }}-", env: { "LOCK" => "Gemfile.lock" })
+  fail_workflow([ "must use hashFiles() with a literal path in its key" ],
+                key: "key-${{ runner.os }}-${{ env.HASH }}-suffix",
+                restore_keys: "key-${{ runner.os }}-",
+                env: { "HASH" => "${{ hashFiles(env.LOCK) }}", "LOCK" => "Gemfile.lock" })
+end
+
+check("A3 a whole runner.os expression is the OS dimension") do
+  pass_workflow { |dir| expect_pass(dir) }
+end
+
+check("A4 a whole matrix.os expression is the OS when the matrix gives os") do
+  pass_workflow(
+    key: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-suffix",
+    restore_keys: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-",
+    matrix: { "os" => [ "ubuntu-latest" ] }
+  ) { |dir| expect_pass(dir) }
+end
+
+check("A5 env.NAME stands in for its value's literal text and parts") do
+  pass_workflow(
+    key: "key-${{ runner.os }}-${{ env.LOCK_HASH }}-suffix",
+    restore_keys: "key-${{ runner.os }}-${{ env.LOCK_HASH }}-",
+    env: { "LOCK_HASH" => "${{ hashFiles('Gemfile.lock') }}" }
+  ) { |dir| expect_pass(dir) }
+end
+
+check("O1 an opaque part contributes nothing and is never evaluated") do
+  pass_workflow(
+    key: "key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-${{ github.run_id }}-suffix",
+    restore_keys: "key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-${{ github.run_id }}-"
+  ) { |dir| expect_pass(dir) }
+end
+
+o2_case("runner.os && hashFiles", "runner.os && hashFiles('Gemfile.lock')")
+o2_case("format() wrapping runner.os and hashFiles", "format('{0}-{1}', runner.os, hashFiles('Gemfile.lock'))")
+o2_case("join() wrapping hashFiles", "join(inputs.name, hashFiles('Gemfile.lock'))")
+o2_case("fromJSON(env.ON) && hashFiles", "fromJSON(env.ON) && hashFiles('Gemfile.lock')",
+        env: { "ON" => "${{ github.event_name == 'push' }}" })
+o2_case("exponent strings && hashFiles", "('1e0' == '1') && hashFiles('Gemfile.lock')")
+o2_case("overflow fromJSON && hashFiles", "(fromJSON('1e400') == 0) && hashFiles('Gemfile.lock')")
+o2_case("toJSON && hashFiles", "fromJSON(toJSON(false)) && hashFiles('Gemfile.lock')")
+o2_case("fromJSON(format()) with hash inside", "fromJSON(format('{{\"h\":\"{0}\"}}', hashFiles('Gemfile.lock')))")
+o2_case("fromJSON(format()).h with hash inside", "fromJSON(format('{{\"h\":\"{0}\"}}', hashFiles('Gemfile.lock'))).h")
+o2_case("case() wrapping hashFiles", "case(github.event_name == 'push', hashFiles('Gemfile.lock'), 'none')")
+o2_case("hashFiles(env) || hashFiles", "hashFiles(env.LOCKFILE) || hashFiles('Gemfile.lock')")
+o2_case("toJSON(env.H) where H holds a hash", "toJSON(env.H)",
+        env: { "H" => "${{ hashFiles('Gemfile.lock') }}" })
+o2_case("format() with env.H where H holds a hash", "format('{0}', 'x', env.H)",
+        env: { "H" => "${{ hashFiles('Gemfile.lock') }}" })
+
+check("E1 env.NAME uses the first definition at step, then job, then workflow level") do
+  pass_workflow(
+    key: "key-${{ runner.os }}-${{ env.HASH }}-suffix",
+    restore_keys: "key-${{ runner.os }}-${{ env.HASH }}-",
+    env: { "HASH" => "${{ hashFiles('Gemfile.lock') }}" },
+    job_env: { "HASH" => "${{ hashFiles('README.md') }}" },
+    workflow_env: { "HASH" => "${{ hashFiles('README.md') }}" }
+  ) { |dir| expect_pass(dir) }
+end
+
+check("E2 a composite action env.NAME reads only its own step env") do
+  clean_dir do |dir|
+    write_action(dir, steps: [
+      cache_step(key: "key-${{ runner.os }}-${{ env.HASH }}-suffix",
+                 restore_keys: "key-${{ runner.os }}-${{ env.HASH }}-",
+                 env: { "HASH" => "${{ hashFiles('Gemfile.lock') }}" })
+    ])
+    expect_pass(dir)
+  end
+end
+
+check("E3 an undefined env.NAME contributes nothing") do
+  pass_workflow(
+    key: "key-${{ runner.os }}-${{ env.MISSING }}-${{ hashFiles('Gemfile.lock') }}-suffix",
+    restore_keys: "key-${{ runner.os }}-${{ env.MISSING }}-${{ hashFiles('Gemfile.lock') }}-"
+  ) { |dir| expect_pass(dir) }
+end
+
+check("E4 an env value uses only the forms its definition level offers") do
+  fail_workflow([ "HASH in job env uses hashFiles(), which GitHub does not offer there" ],
+                key: "key-${{ runner.os }}-${{ env.HASH }}", restore_keys: "key-${{ runner.os }}-",
+                job_env: { "HASH" => "${{ hashFiles('Gemfile.lock') }}" })
+  fail_workflow([ "HASH in workflow env uses hashFiles(), which GitHub does not offer there" ],
+                key: "key-${{ runner.os }}-${{ env.HASH }}", restore_keys: "key-${{ runner.os }}-",
+                workflow_env: { "HASH" => "${{ hashFiles('Gemfile.lock') }}" })
+  fail_workflow([ "OS in job env uses runner.os, which GitHub does not offer there" ],
+                key: "key-${{ env.OS }}-${{ hashFiles('Gemfile.lock') }}",
+                restore_keys: "key-${{ hashFiles('Gemfile.lock') }}-",
+                job_env: { "OS" => "${{ runner.os }}" })
+end
+
+check("E5 env.OTHER inside an env value fails when OTHER holds a hash or OS") do
+  fail_workflow([ "ALIAS reads env.HASH; the key reads a hash or OS through one env level only" ],
+                key: "key-${{ runner.os }}-${{ env.ALIAS }}", restore_keys: "key-${{ runner.os }}-",
+                env: {
+                  "HASH" => "${{ hashFiles('Gemfile.lock') }}",
+                  "ALIAS" => "${{ env.HASH }}"
+                })
+end
+
+check("E6 an env value with no part is literal text and contributes nothing") do
+  pass_workflow(
+    key: "key-${{ runner.os }}-${{ env.NODE_VERSION }}-${{ hashFiles('Gemfile.lock') }}-suffix",
+    restore_keys: "key-${{ runner.os }}-${{ env.NODE_VERSION }}-${{ hashFiles('Gemfile.lock') }}-",
+    env: { "NODE_VERSION" => 24 }
+  ) { |dir| expect_pass(dir) }
+end
+
+check("M1 strategy.matrix mapping with an os key gives matrix.os") do
+  pass_workflow(
+    key: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-suffix",
+    restore_keys: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-",
+    matrix: { "os" => [ "ubuntu-latest" ], "node" => [ "24" ] }
+  ) { |dir| expect_pass(dir) }
+end
+
+check("M2 strategy.matrix.include list with an os entry gives matrix.os") do
+  pass_workflow(
+    key: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-suffix",
+    restore_keys: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-",
+    matrix: { "include" => [ { "os" => "ubuntu-latest", "node" => "24" } ] }
+  ) { |dir| expect_pass(dir) }
+end
+
+check("M3 a whole-expression strategy.matrix gives matrix.os") do
+  pass_workflow(
+    key: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-suffix",
+    restore_keys: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-",
+    matrix: "${{ fromJSON(needs.plan.outputs.matrix) }}"
+  ) { |dir| expect_pass(dir) }
+end
+
+check("M4 a whole-expression strategy.matrix.include gives matrix.os") do
+  pass_workflow(
+    key: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-suffix",
+    restore_keys: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-",
+    matrix: { "include" => "${{ fromJSON(needs.plan.outputs.include) }}" }
+  ) { |dir| expect_pass(dir) }
+end
+
+check("M5 matrix.os without an os key, os include, or dynamic matrix contributes nothing") do
+  message = "must include an OS dimension (runner.os or matrix.os) in a ${{ }} expression in its key"
+  fail_workflow([ message ],
+                key: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-suffix",
+                restore_keys: "key-${{ matrix.os }}-${{ hashFiles('Gemfile.lock') }}-suffix",
+                matrix: { "version" => [ "1" ] })
+  key = "key-${{ env.OS }}-${{ hashFiles('Gemfile.lock') }}-suffix"
+  fail_workflow([ message ], key: key, restore_keys: key,
+                env: { "OS" => "${{ matrix.os }}" }, matrix: { "version" => [ "1" ] })
+  fail_workflow([ message ], key: key, restore_keys: key,
+                job_env: { "OS" => "${{ matrix.os }}" }, matrix: { "version" => [ "1" ] })
+  clean_dir do |dir|
+    write_action(dir, steps: [
+      cache_step(key: key, restore_keys: key, env: { "OS" => "${{ matrix.os }}" })
+    ])
+    expect_fail(dir, [ message ])
+  end
+end
+
+check("K1 a key with no hashFiles() part fails") do
+  fail_workflow([ "must use hashFiles() in a ${{ }} expression in its key" ],
+                key: "key-${{ runner.os }}-literal", restore_keys: "key-${{ runner.os }}-")
+end
+
+check("K2 a key hash must name Gemfile.lock or package-lock.json at the root") do
+  fail_workflow([ "must hash a dependency lock" ],
+                key: "key-${{ runner.os }}-${{ hashFiles('README.md') }}-suffix",
+                restore_keys: "key-${{ runner.os }}-${{ hashFiles('README.md') }}-")
+  fail_workflow([ "must hash a dependency lock" ],
+                key: "key-${{ runner.os }}-${{ hashFiles('/Gemfile.lock') }}-suffix",
+                restore_keys: "key-${{ runner.os }}-${{ hashFiles('/Gemfile.lock') }}-")
+end
+
+check("K3 a key with no OS dimension fails") do
+  fail_workflow([ "must include an OS dimension (runner.os or matrix.os) in a ${{ }} expression in its key" ],
+                key: "${{ hashFiles('Gemfile.lock') }}", restore_keys: "${{ hashFiles('Gemfile.lock') }}")
+end
+
+check("K4 a cache step without a path fails") do
+  fail_workflow([ "has no path" ], path: "")
+end
+
+check("R1 a restore step without restore-keys fails") do
+  fail_workflow([ "has no restore-keys; the fallback policy requires every cache restore to name the keys it falls back to" ],
+                restore_keys: nil)
+end
+
+check("R2 restore-keys are trimmed non-blank lines and read at the same step") do
+  pass_workflow(restore_keys: "   #{BASE_RESTORE}   \n\n") { |dir| expect_pass(dir) }
+end
+
+check("R3 a restore key that is not a prefix of the key fails") do
+  fail_workflow(
+    [
+      "restore key #{"key-${{ hashFiles('package-lock.json') }}-${{ runner.os }}-".inspect} " \
+      "must be a prefix of the key (the same text and parts in the same order)",
+      "restore key #{"key-${{ hashFiles('Gemfile.lock') }}-${{ runner.os }}-".inspect} " \
+      "must be a prefix of the key (the same text and parts in the same order)"
+    ],
+    restore_keys: "key-${{ hashFiles('package-lock.json') }}-${{ runner.os }}-\n" \
+                  "key-${{ hashFiles('Gemfile.lock') }}-${{ runner.os }}-"
+  )
+end
+
+check("R4 a prefix restore key must carry the key's OS dimension and lock hash") do
+  fail_workflow(
+    [
+      "restore key #{"key-".inspect} must carry the key's OS dimension (runner.os or matrix.os)",
+      "restore key #{"key-${{ runner.os }}-".inspect} must carry the key's hash"
+    ],
+    restore_keys: "key-\nkey-${{ runner.os }}-"
+  )
+end
+
+check("V1 actions/cache/save needs no restore-keys and meets the key rules itself") do
+  clean_dir do |dir|
+    write_workflow(dir, steps: [ cache_step(uses: "actions/cache/save@v6", restore_keys: nil) ])
+    expect_pass(dir)
+  end
+end
+
+check("V2 a save key may be exactly an earlier restore step's cache-primary-key") do
+  clean_dir do |dir|
+    write_workflow(dir, steps: [
+      cache_step(name: "Restore", uses: "actions/cache/restore@v6", id: "cache", restore_keys: BASE_RESTORE),
+      cache_step(name: "Save", uses: "actions/cache/save@v6", key: "${{ steps.cache.outputs.cache-primary-key }}",
+                 restore_keys: nil)
+    ])
+    expect_pass(dir)
+  end
+  clean_dir do |dir|
+    write_workflow(dir, steps: [
+      cache_step(name: "Save", uses: "actions/cache/save@v6",
+                 key: "${{ steps.cache.outputs.cache-primary-key }}", restore_keys: nil),
+      cache_step(name: "Restore", uses: "actions/cache/restore@v6", id: "cache", restore_keys: BASE_RESTORE)
+    ])
+    expect_fail(dir, [ "save key must reference an earlier cache restore step's cache-primary-key" ])
+  end
+end
+
+check("V3 a save key that uses cache-primary-key in any other way fails") do
+  clean_dir do |dir|
+    write_workflow(dir, steps: [
+      cache_step(name: "Restore", uses: "actions/cache/restore@v6", id: "cache", restore_keys: BASE_RESTORE),
+      cache_step(name: "Save", uses: "actions/cache/save@v6",
+                 key: "prefix-${{ steps.cache.outputs.cache-primary-key }}", restore_keys: nil)
+    ])
+    expect_fail(dir, [ "save key must be exactly ${{ steps.<id>.outputs.cache-primary-key }}" ])
+  end
+  clean_dir do |dir|
+    write_workflow(dir, steps: [
+      cache_step(name: "Save", uses: "actions/cache/save@v6", restore_keys: nil,
+                 key: "key-${{ runner.os }}-${{ hashFiles('Gemfile.lock') }}-" \
+                      "steps.cache.outputs.cache-primary-key-suffix")
+    ])
+    expect_pass(dir)
+  end
+end
+
+check("N2 the repository's own and template's cache steps pass") do
+  expect_pass(ROOT)
+end
+
+# N1 is the meta-row: every row has one case (O2 has one per example) and every
+# case counts once.
+ROW_IDS = %w[U1 U2 P1 P2 P3 P4 A1 A2 A3 A4 A5 O1 O2 E1 E2 E3 E4 E5 E6 M1 M2 M3 M4 M5 K1 K2 K3 K4
+             R1 R2 R3 R4 V1 V2 V3 N1 N2].freeze
+EXPECTED_CASES = ROW_IDS.length + 12
+
+check("N1 one case per row, O2 one per example, each counting once") do
+  seen_ids = $names.map { |name| name.split(" ", 2).first }
+  missing = ROW_IDS.reject { |row| seen_ids.include?(row) }
+  fail!("missing rows: #{missing.inspect}") unless missing.empty?
+  fail!("expected #{"O2".inspect} count 13, got #{seen_ids.count("O2")}") unless seen_ids.count("O2") == 13
+  fail!("expected #{EXPECTED_CASES} cases, got #{$cases}") unless $cases == EXPECTED_CASES
+end
+
+if $failures.any?
+  $failures.each { |failure| warn "cache_keys_canary: #{failure}" }
+  exit 1
+end
+
+puts "cache_keys_canary: checked #{$cases} cases"
