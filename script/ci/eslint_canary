@@ -1,0 +1,673 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "open3"
+require "fileutils"
+require "tmpdir"
+
+require_relative "eslint/canary_cases"
+require_relative "eslint/support"
+
+root = File.expand_path("../..", __dir__)
+eslint = Rafelo::ESLint.binary(root)
+abort "eslint_canary: ESLint is not installed at #{eslint}; checked 0 (TS-07)" unless File.executable?(eslint)
+
+FIXTURES = File.join(root, "spec", "enforcement", "fixtures", "eslint")
+
+# The examples are removable (GEN-08); the table falls back to kernel/app paths
+# the template always ships. script/ci/enforcement_canaries reads the same
+# table's rules, so no comment in this file can satisfy the meta-check (TS-07).
+cases = Rafelo::ESLintCanary.cases(root)
+legal_cases = Rafelo::ESLintCanary.legal_cases(root)
+print_config = Rafelo::ESLintCanary.print_config(root)
+
+missing_fixtures = (cases + legal_cases)
+                   .map { |test| File.join(FIXTURES, test[:fixture]) }
+                   .reject { |fixture| File.file?(fixture) }
+abort "eslint_canary: missing fixture #{missing_fixtures.first}; checked 0 (TS-07)" if missing_fixtures.any?
+
+# #2074: a URL case proves the exact number of reports, so a removed branch or
+# a duplicated one fails; the count ignores other rules' messages.
+url_cases_without_count = cases.select do |test|
+  test[:rules].include?("rafelo/no-built-url") && !test[:count]
+end
+if url_cases_without_count.any?
+  abort "eslint_canary: URL case without a count: #{url_cases_without_count.first[:name]}; checked 0 (TS-07)"
+end
+
+failures = 0
+checks = 0
+
+def batch(node, root, jobs)
+  output, error, status = Open3.capture3(
+    node, File.join(root, "script", "ci", "eslint", "lint_batch.mjs"),
+    stdin_data: JSON.generate(jobs), chdir: root
+  )
+  abort "eslint_canary: batch lint failed: #{error.lines.last}; checked 0 (TS-07)" unless status.success?
+
+  JSON.parse(output)
+rescue JSON::ParserError
+  abort "eslint_canary: batch lint returned invalid JSON; checked 0 (TS-07)"
+end
+
+# A root runner can execute an unprivileged check against a fixture under a
+# private workspace or temp parent only when every ancestor is traversable.
+# Add the missing execute bit for others for the duration of the check and
+# restore the original modes afterwards (#2464).
+def traversable_path(path)
+  changed = []
+  directory = File.dirname(File.expand_path(path))
+  until directory == File.dirname(directory)
+    mode = File.stat(directory).mode & 0o7777
+    if (mode & 0o001).zero?
+      changed << [ directory, mode ]
+      FileUtils.chmod(mode | 0o001, directory)
+    end
+    directory = File.dirname(directory)
+  end
+  yield
+ensure
+  changed.reverse_each { |directory, mode| FileUtils.chmod(mode, directory) }
+end
+
+node = ENV.fetch("NODE_BIN", "node")
+all = cases + legal_cases
+jobs = all.map do |test|
+  { name: test[:name], source: File.join(FIXTURES, test[:fixture]), path: test[:path] }
+end
+
+written = all.select { |test| test[:write] }.map do |test|
+  absolute = File.join(root, test[:path])
+  FileUtils.mkdir_p(File.dirname(absolute))
+  File.write(absolute, File.read(File.join(FIXTURES, test[:fixture])))
+  absolute
+end
+
+begin
+  results = batch(node, root, jobs)
+ensure
+  written.each { |absolute| FileUtils.rm_f(absolute) }
+end
+abort "eslint_canary: batch lint returned #{results.length} of #{jobs.length} results; checked 0 (TS-07)" unless
+  results.length == jobs.length
+
+cases.each_with_index do |test, index|
+  checks += 1
+  messages = results[index]["messages"]
+  reported = messages.map { |message| message["ruleId"] }
+  if messages.none? { |message| message["severity"] == 2 }
+    failures += 1
+    warn "eslint_canary: #{test[:name]} reported no error; got #{reported.compact.uniq.join(', ')}"
+    next
+  end
+
+  missing = test[:rules] - reported.compact
+  if missing.any?
+    failures += 1
+    warn "eslint_canary: #{test[:name]} did not report #{missing.join(', ')}; got #{reported.compact.uniq.join(', ')}"
+  end
+  expected = messages.select { |message| test[:rules].include?(message["ruleId"]) }
+  if test[:count] && expected.length != test[:count]
+    failures += 1
+    warn "eslint_canary: #{test[:name]} reported #{expected.length} times, expected #{test[:count]}"
+  end
+end
+
+offset = cases.length
+legal_cases.each_with_index do |test, index|
+  checks += 1
+  messages = results[offset + index]["messages"]
+  next if messages.empty?
+
+  failures += 1
+  reported = messages.map { |message| message["ruleId"] }.compact.uniq
+  warn "eslint_canary: legal #{test[:name]} failed: #{reported.join(', ')}"
+end
+
+def rule(config, name)
+  config.fetch("rules", {})[name]
+end
+
+def severity(config, name)
+  value = rule(config, name)
+  return 0 if value.nil?
+
+  value.is_a?(Array) ? value.first : value
+end
+
+def options(config, name)
+  value = rule(config, name)
+  value.is_a?(Array) ? value[1..] : []
+end
+
+def import_entries(config)
+  options(config, "no-restricted-imports").flat_map do |entry|
+    Array(entry["paths"]) + Array(entry["patterns"])
+  end
+end
+
+def import_named?(config, name)
+  import_entries(config).any? { |entry| entry["name"] == name }
+end
+
+def import_group?(config, group)
+  import_entries(config).any? { |entry| Array(entry["group"]).include?(group) }
+end
+
+def import_names(config, name)
+  import_entries(config).select { |entry| entry["name"] == name }
+                        .flat_map { |entry| Array(entry["importNames"]) + Array(entry["allowImportNames"]) }
+end
+
+def syntax_selectors(config)
+  options(config, "no-restricted-syntax").filter_map { |entry| entry["selector"] }
+end
+
+def selector?(config, fragment)
+  syntax_selectors(config).any? { |selector| selector.include?(fragment) }
+end
+
+print_config.each do |test|
+  checks += 1
+  config = Rafelo::ESLint.print_config(root, test[:path])
+  problems = []
+  imports = test[:imports] || {}
+  Array(imports[:names]).each { |name| problems << "missing import path #{name}" unless import_named?(config, name) }
+  Array(imports[:groups]).each { |group| problems << "missing import group #{group}" unless import_group?(config, group) }
+  Array(imports[:absent_names]).each { |name| problems << "unexpected import path #{name}" if import_named?(config, name) }
+  Array(imports[:absent_groups]).each { |group| problems << "unexpected import group #{group}" if import_group?(config, group) }
+  (test[:import_names] || {}).each do |name, names|
+    missing = names - import_names(config, name)
+    problems << "#{name} lacks importNames #{missing.join(', ')}" if missing.any?
+  end
+  case test[:state_hooks]
+  when :on
+    problems << "rafelo/no-state-hooks is off" unless severity(config, "rafelo/no-state-hooks") == 2
+  when :off
+    problems << "rafelo/no-state-hooks is on" if severity(config, "rafelo/no-state-hooks") == 2
+  end
+  syntax = test[:syntax] || {}
+  Array(syntax[:include]).each { |fragment| problems << "missing selector #{fragment}" unless selector?(config, fragment) }
+  Array(syntax[:exclude]).each { |fragment| problems << "unexpected selector #{fragment}" if selector?(config, fragment) }
+  case test[:forbid_elements]
+  when :on then problems << "react/forbid-elements is off" unless severity(config, "react/forbid-elements") == 2
+  when :off then problems << "react/forbid-elements is on" if severity(config, "react/forbid-elements") == 2
+  end
+  case test[:jsx_no_literals]
+  when :on then problems << "react/jsx-no-literals is off" unless severity(config, "react/jsx-no-literals") == 2
+  when :off then problems << "react/jsx-no-literals is on" if severity(config, "react/jsx-no-literals") == 2
+  end
+  if test.key?(:jsx_allowed_strings)
+    literal = options(config, "react/jsx-no-literals").dig(0) || {}
+    actual = literal["allowedStrings"]
+    if actual != test[:jsx_allowed_strings] || literal["noStrings"] == true
+      problems << "react/jsx-no-literals allows #{actual.inspect} (noStrings: #{literal["noStrings"].inspect})"
+    end
+  end
+  if test[:skip_rule] == :on && severity(config, "rafelo/skip-needs-issue") != 2
+    problems << "rafelo/skip-needs-issue is off"
+  end
+  case test[:url_rule]
+  when :on then problems << "rafelo/no-built-url is off" unless severity(config, "rafelo/no-built-url") == 2
+  when :off then problems << "rafelo/no-built-url is on" if severity(config, "rafelo/no-built-url") == 2
+  end
+  if test[:prefer_readonly] == :on && severity(config, "@typescript-eslint/prefer-readonly") != 2
+    problems << "@typescript-eslint/prefer-readonly is off"
+  end
+  next if problems.empty?
+
+  failures += 1
+  warn "eslint_canary: print-config for #{test[:path]}: #{problems.join('; ')}"
+end
+
+# The local plugin rules are enumerated from the config printed at real paths,
+# and every discovered rule needs a canary case: a case with a bad fixture, a
+# legal counterpart and the expected rule in `rules`.
+local_rules = Rafelo::ESLint.local_rule_names(root, print_config.map { |test| test[:path] }.uniq)
+if local_rules.empty?
+  failures += 1
+  warn "eslint_canary: the local plugin exports no rules"
+else
+  checks += local_rules.length
+  covered = cases.flat_map { |test| Array(test[:rules]) }.uniq
+  local_rules.each do |name|
+    next if covered.include?(name)
+
+    failures += 1
+    warn "eslint_canary: local rule #{name} has no case"
+  end
+end
+
+check_config_fixtures = File.join(FIXTURES, "check_config")
+[ [ "check_config legal", [], 0, nil, nil ],
+  [ "check_config project", [ "--root", File.join(check_config_fixtures, "project") ], 1, nil, nil ],
+  [ "check_config scoped engine", [ "--root", File.join(check_config_fixtures, "scoped") ], 1,
+    "engines/aaa/app/frontend/pages/one.tsx", nil ],
+  [ "check_config scoped test", [ "--root", File.join(check_config_fixtures, "scoped_test") ], 1,
+    "gamma.test.tsx", nil ],
+  [ "check_config ignored prefix", [ "--root", File.join(check_config_fixtures, "ignored_scope") ], 1,
+    "engines/aaa/zzz/z.tsx", nil ],
+  [ "check_config nested override", [ "--root", File.join(check_config_fixtures, "nested") ], 1,
+    "app/frontend/legacy/zzz.tsx", nil ],
+  [ "check_config config priority", [ "--root", File.join(check_config_fixtures, "priority") ], 1,
+    "a.ts", nil ],
+  [ "check_config missing config", [ "--root", File.join(check_config_fixtures, "missing_config") ], 1,
+    nil, "no ESLint configuration" ],
+  [ "check_config file under root",
+    [ "--root", File.join(check_config_fixtures, "nested"), "--file", "app/frontend/legacy/zzz.tsx" ], 1,
+    "app/frontend/legacy/zzz.tsx", nil ] ].each do |name, args, expected, mention, reason|
+  checks += 1
+  reason ||= "parserOptions.project"
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"), *args, chdir: root)
+  next if status.exitstatus == expected &&
+          (expected.zero? || (output.include?(reason) && output.include?("TS-07"))) &&
+          (mention.nil? || output.include?(mention))
+
+  failures += 1
+  warn "eslint_canary: #{name} exited #{status.exitstatus}, expected #{expected}: #{output.lines.last}"
+end
+
+# A symlinked file or engine hides a path from the traversal; the check
+# refuses it with the path and TS-07 instead of skipping it silently (#1166).
+[ [ "symlinked app file", "app/linked.ts", lambda { |dir|
+    FileUtils.mkdir_p(File.join(dir, "app"))
+    File.write(File.join(dir, "real.ts"), "export const x = 1;\n")
+    File.symlink(File.join(dir, "real.ts"), File.join(dir, "app", "linked.ts"))
+  } ],
+  [ "symlinked engine", "engines/linked", lambda { |dir|
+    FileUtils.mkdir_p(File.join(dir, "app"))
+    FileUtils.mkdir_p(File.join(dir, "real_engine"))
+    FileUtils.mkdir_p(File.join(dir, "engines"))
+    File.write(File.join(dir, "app", "x.ts"), "export const x = 1;\n")
+    File.write(File.join(dir, "real_engine", "y.ts"), "export const y = 1;\n")
+    File.symlink(File.join(dir, "real_engine"), File.join(dir, "engines", "linked"))
+  } ] ].each do |name, path, build|
+  Dir.mktmpdir("rafelo-eslint-symlink-") do |dir|
+    build.call(dir)
+    File.write(File.join(dir, "eslint.config.mjs"),
+               "export default [{ files: [\"**/*.{ts,tsx}\"], rules: {} }];\n")
+    checks += 1
+    output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                     "--root", dir, chdir: root)
+    unless status&.exitstatus == 1 && output.include?("symlink #{path}") &&
+           output.include?("TS-07")
+      failures += 1
+      warn "eslint_canary: check_config #{name}: #{status&.exitstatus}: #{output.lines.last}"
+    end
+  end
+end
+
+# ESLint's own configuration and ignores decide the file set: a scoped
+# override under a nested public/ directory and under a new top-level
+# directory is resolved, while an ignored tmp/ file is not (#2040).
+[ [ "check_config nested public", "engines/aaa/app/frontend/public/card.tsx", "**/public/**" ],
+  [ "check_config new top-level", "stories/card.tsx", "stories/**" ],
+  # tmp/** is root-relative, so a nested app/tmp/ or engine vendor/ path is
+  # linted and must be reported: the walk skips a directory only when ESLint
+  # ignores it, not by name (#2053, #2056).
+  [ "check_config nested tmp", "app/tmp/x.ts", "app/tmp/**" ],
+  [ "check_config nested vendor", "engines/aaa/vendor/x.ts", "engines/**/vendor/**" ] ].each do |name, path, pattern|
+  Dir.mktmpdir("rafelo-eslint-coverage-") do |dir|
+    FileUtils.mkdir_p(File.join(dir, File.dirname(path)))
+    File.write(File.join(dir, path), "export const card = 1;\n")
+    File.write(File.join(dir, "eslint.config.mjs"), <<~JS)
+      export default [
+        { files: ["**/*.{ts,tsx,mts,cts}"], rules: {} },
+        { files: ["#{pattern}"], languageOptions: { parserOptions: { project: true } } },
+      ];
+    JS
+    checks += 1
+    output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                     "--root", dir, chdir: root)
+    unless status&.exitstatus == 1 && output.include?(path) && output.include?("TS-07")
+      failures += 1
+      warn "eslint_canary: #{name}: #{status&.exitstatus}: #{output.lines.last}"
+    end
+  end
+end
+
+# An ignored tmp/ directory is walked but its file is not resolved; the real
+# app file still is, so the count stays honest (#2040).
+Dir.mktmpdir("rafelo-eslint-ignored-dirs-") do |dir|
+  FileUtils.mkdir_p(File.join(dir, "app"))
+  FileUtils.mkdir_p(File.join(dir, "tmp"))
+  File.write(File.join(dir, "app", "x.ts"), "export const x = 1;\n")
+  File.write(File.join(dir, "tmp", "y.ts"), "export const y = 1;\n")
+  File.write(File.join(dir, "eslint.config.mjs"), <<~JS)
+    export default [
+      { ignores: ["tmp/**"] },
+      { files: ["**/*.{ts,tsx}"], rules: {} },
+    ];
+  JS
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, chdir: root)
+  unless status&.exitstatus == 0 && output.include?("checked 1 file across 1 scope")
+    failures += 1
+    warn "eslint_canary: check_config ignored dirs: #{status&.exitstatus}: #{output.lines.last}"
+  end
+end
+
+# An ignored nested directory is not read, and a symlink under an ignored
+# tmp/ cannot block lint although the walk visits the root (#2053).
+Dir.mktmpdir("rafelo-eslint-ignored-nested-") do |dir|
+  FileUtils.mkdir_p(File.join(dir, "app", "ignored"))
+  File.write(File.join(dir, "app", "x.ts"), "export const x = 1;\n")
+  File.write(File.join(dir, "app", "ignored", "y.ts"), "export const y = 1;\n")
+  File.write(File.join(dir, "eslint.config.mjs"), <<~JS)
+    export default [
+      { ignores: ["app/ignored/**"] },
+      { files: ["**/*.{ts,tsx}"], rules: {} },
+    ];
+  JS
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, chdir: root)
+  unless status&.exitstatus == 0 && output.include?("checked 1 file across 1 scope")
+    failures += 1
+    warn "eslint_canary: check_config ignored nested dir: #{status&.exitstatus}: #{output.lines.last}"
+  end
+end
+
+Dir.mktmpdir("rafelo-eslint-ignored-symlink-") do |dir|
+  FileUtils.mkdir_p(File.join(dir, "app"))
+  FileUtils.mkdir_p(File.join(dir, "tmp_target"))
+  File.write(File.join(dir, "app", "x.ts"), "export const x = 1;\n")
+  File.symlink(File.join(dir, "tmp_target"), File.join(dir, "tmp"))
+  File.write(File.join(dir, "eslint.config.mjs"), <<~JS)
+    export default [
+      { ignores: ["tmp/**"] },
+      { files: ["**/*.{ts,tsx}"], rules: {} },
+    ];
+  JS
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, chdir: root)
+  unless status&.exitstatus == 0 && output.include?("checked 1 file across 1 scope")
+    failures += 1
+    warn "eslint_canary: check_config ignored symlink: #{status&.exitstatus}: #{output.lines.last}"
+  end
+end
+
+# A .cts file is in the source extensions and gets the same resolution.
+Dir.mktmpdir("rafelo-eslint-cts-") do |dir|
+  FileUtils.mkdir_p(File.join(dir, "app"))
+  File.write(File.join(dir, "app", "x.cts"), "export const x = 1;\n")
+  File.write(File.join(dir, "eslint.config.mjs"), <<~JS)
+    export default [
+      { files: ["**/*.cts"], rules: {} },
+      { files: ["app/**"], languageOptions: { parserOptions: { project: true } } },
+    ];
+  JS
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, chdir: root)
+  unless status&.exitstatus == 1 && output.include?("app/x.cts") &&
+         output.include?("parserOptions.project")
+    failures += 1
+    warn "eslint_canary: check_config cts: #{status&.exitstatus}: #{output.lines.last}"
+  end
+end
+
+# `project: false` is valid, non-type-aware configuration and must not fail.
+Dir.mktmpdir("rafelo-eslint-project-false-") do |dir|
+  File.write(File.join(dir, "a.ts"), "export const a = 1;\n")
+  File.write(File.join(dir, "eslint.config.mjs"), <<~JS)
+    export default [
+      {
+        files: ["**/*.ts"],
+        languageOptions: { parserOptions: { projectService: true, project: false } },
+        rules: {},
+      },
+    ];
+  JS
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, chdir: root)
+  unless status&.exitstatus == 0 && output.include?("parserOptions.project absent")
+    failures += 1
+    warn "eslint_canary: check_config project false: #{status&.exitstatus}: #{output.lines.last}"
+  end
+end
+
+# A --config path is read under --root, so a caller in another directory
+# cannot load the wrong config and miss a scoped project (#2042).
+Dir.mktmpdir("rafelo-eslint-config-root-") do |dir|
+  File.write(File.join(dir, "a.ts"), "export const a = 1;\n")
+  File.write(File.join(dir, "eslint.config.mjs"), <<~JS)
+    export default [
+      { files: ["**/*.ts"], languageOptions: { parserOptions: { project: true } }, rules: {} },
+    ];
+  JS
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, "--config", "eslint.config.mjs", chdir: root)
+  unless status&.exitstatus == 1 && output.include?("a.ts") &&
+         output.include?("parserOptions.project")
+    failures += 1
+    warn "eslint_canary: check_config config under root: #{status&.exitstatus}: #{output.lines.last}"
+  end
+end
+
+# A symlink nested below the scopes the old walk knew about is still refused.
+Dir.mktmpdir("rafelo-eslint-nested-symlink-") do |dir|
+  FileUtils.mkdir_p(File.join(dir, "app", "deep"))
+  File.write(File.join(dir, "real.ts"), "export const x = 1;\n")
+  File.symlink(File.join(dir, "real.ts"), File.join(dir, "app", "deep", "linked.ts"))
+  File.write(File.join(dir, "eslint.config.mjs"),
+             "export default [{ files: [\"**/*.{ts,tsx}\"], rules: {} }];\n")
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, chdir: root)
+  unless status&.exitstatus == 1 && output.include?("symlink app/deep/linked.ts") &&
+         output.include?("TS-07")
+    failures += 1
+    warn "eslint_canary: check_config nested symlink: #{status&.exitstatus}: #{output.lines.last}"
+  end
+end
+
+# Every option and every failure is validated: a missing value, a root that is
+# a file, a missing config, a missing or directory --file, and an all-ignored
+# root fail closed with TS-07 and a count of 0, never a stack trace (#2042,
+# #2048).
+Dir.mktmpdir("rafelo-eslint-branches-") do |dir|
+  root_file = File.join(dir, "root.txt")
+  File.write(root_file, "not a directory\n")
+  File.write(File.join(dir, "eslint.config.mjs"),
+             "export default [{ files: [\"**/*.ts\"], rules: {} }];\n")
+  all_ignored = File.join(dir, "all_ignored")
+  FileUtils.mkdir_p(all_ignored)
+  File.write(File.join(all_ignored, "x.ts"), "export const x = 1;\n")
+  File.write(File.join(all_ignored, "eslint.config.mjs"), <<~JS)
+    export default [
+      { ignores: ["**/*.ts"] },
+      { files: ["**/*.ts"], rules: {} },
+    ];
+  JS
+  [ [ "missing root", [ "--root", File.join(dir, "missing") ], "root does not exist" ],
+    [ "root is a file", [ "--root", root_file ], "root is not a directory" ],
+    [ "missing value", [ "--root" ], "--root needs a value" ],
+    [ "empty root", [ "--root", "" ], "--root needs a value" ],
+    [ "empty config", [ "--root", dir, "--config", "" ], "--config needs a value" ],
+    [ "empty file", [ "--root", dir, "--file", "" ], "--file needs a value" ],
+    [ "missing config", [ "--root", dir, "--config", "nope.mjs" ], "config does not exist" ],
+    [ "missing file", [ "--root", dir, "--file", "nope.ts" ], "file does not exist" ],
+    [ "file is a directory", [ "--root", dir, "--file", "all_ignored" ], "file is not a file" ],
+    [ "all ignored", [ "--root", all_ignored ], "no TypeScript file" ] ].each do |name, args, reason|
+    checks += 1
+    output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                     *args, chdir: root)
+    unless status&.exitstatus == 1 && output.include?(reason) &&
+           output.include?("checked 0 (TS-07)") && !output.include?("TypeError")
+      failures += 1
+      warn "eslint_canary: check_config #{name}: #{status&.exitstatus}: #{output.lines.last}"
+    end
+  end
+
+  # #2054: an unreadable non-ignored directory names the directory in the
+  # message. A root runner can read mode 000, so run the check as an
+  # unprivileged user on the accessible fixture copy; CI fails if the case
+  # cannot run (#2464).
+  locked = File.join(dir, "locked")
+  locked_app = File.join(locked, "app")
+  locked_dir = File.join(locked_app, "locked")
+  FileUtils.mkdir_p(locked_dir)
+  File.write(File.join(locked_app, "y.ts"), "export const y = 1;\n")
+  File.write(File.join(locked_dir, "x.ts"), "export const x = 1;\n")
+  File.write(File.join(locked, "eslint.config.mjs"),
+             "export default [{ files: [\"**/*.ts\"], rules: {} }];\n")
+  FileUtils.chmod(0o755, [ dir, locked, locked_app ])
+  FileUtils.chmod(0o644, [ File.join(locked_app, "y.ts"), File.join(locked, "eslint.config.mjs") ])
+  FileUtils.chmod(0o000, locked_dir)
+  begin
+    if !File.readable?(locked_dir)
+      checks += 1
+      output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                       "--root", locked, chdir: root)
+      unless status&.exitstatus == 1 && output.include?("cannot read app/locked") &&
+             output.include?("checked 0 (TS-07)")
+        failures += 1
+        warn "eslint_canary: check_config unreadable directory: #{status&.exitstatus}: #{output.lines.last}"
+      end
+    else
+      setpriv = ENV.fetch("PATH", "").split(File::PATH_SEPARATOR)
+                    .map { |path| File.join(path, "setpriv") }
+                    .find { |path| File.executable?(path) }
+      if setpriv
+        checks += 1
+        check_config = File.join(root, "script", "ci", "eslint", "check_config.mjs")
+        resolved_node, _resolved_error, resolved_status = Open3.capture3(
+          node, "-e", "process.stdout.write(process.execPath)", chdir: root
+        )
+        resolved_node = node unless resolved_status.success? && !resolved_node.empty?
+        output, status = traversable_path(check_config) do
+          Open3.capture2e(
+            { "HOME" => dir },
+            setpriv, "--reuid=65534", "--regid=65534", "--clear-groups",
+            resolved_node, check_config, "--root", locked, chdir: dir
+          )
+        end
+        unless status&.exitstatus == 1 && output.include?("cannot read app/locked") &&
+               output.include?("checked 0 (TS-07)")
+          failures += 1
+          warn "eslint_canary: check_config unreadable directory: #{status&.exitstatus}: #{output.lines.last}"
+        end
+      elsif ENV["CI"] == "true" || ENV["GITHUB_ACTIONS"] == "true"
+        failures += 1
+        warn "eslint_canary: skipped the unreadable-directory case in CI; setpriv is unavailable"
+      else
+        warn "eslint_canary: skipping the unreadable-directory case; the runner can read mode 000"
+      end
+    end
+  ensure
+    FileUtils.chmod(0o755, locked_dir)
+  end
+
+  # #2054: a config that throws names the root and TS-07, without a stack.
+  throwing = File.join(dir, "throwing")
+  FileUtils.mkdir_p(File.join(throwing, "app"))
+  File.write(File.join(throwing, "app", "x.ts"), "export const x = 1;\n")
+  File.write(File.join(throwing, "eslint.config.mjs"), "throw new Error(\"config boom\");\n")
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", throwing, chdir: root)
+  expected = "eslint_config: cannot read #{throwing}: config boom; checked 0 (TS-07)"
+  unless status&.exitstatus == 1 && output.include?(expected)
+    failures += 1
+    warn "eslint_canary: check_config throwing config: #{status&.exitstatus}: #{output.lines.last}"
+  end
+end
+
+# Only a resolved file and its scope count, not the ignored engine's (#1166).
+Dir.mktmpdir("rafelo-eslint-count-") do |dir|
+  FileUtils.mkdir_p(File.join(dir, "app"))
+  FileUtils.mkdir_p(File.join(dir, "engines", "ignored"))
+  File.write(File.join(dir, "app", "x.ts"), "export const x = 1;\n")
+  File.write(File.join(dir, "engines", "ignored", "b.ts"), "export const b = 2;\n")
+  File.write(File.join(dir, "eslint.config.mjs"), <<~JS)
+    export default [
+      { ignores: ["engines/ignored/**"] },
+      { files: ["**/*.{ts,tsx}"], rules: {} },
+    ];
+  JS
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, chdir: root)
+  unless status&.exitstatus == 0 && output.include?("checked 1 file across 1 scope")
+    failures += 1
+    warn "eslint_canary: check_config resolved count: #{status&.exitstatus}: #{output.lines.last}"
+  end
+end
+
+# `config/*.mts` is linted by `eslint .`, so a path-scoped override there must
+# be caught like app/ or an engine's (#1177).
+Dir.mktmpdir("rafelo-eslint-config-dir-") do |dir|
+  FileUtils.mkdir_p(File.join(dir, "config"))
+  File.write(File.join(dir, "config", "frontend_aliases.mts"), "export const a = 1;\n")
+  File.write(File.join(dir, "eslint.config.mjs"), <<~JS)
+    export default [
+      { files: ["**/*.{ts,tsx,mts,cts}"], rules: {} },
+      { files: ["config/**/*.mts"], languageOptions: { parserOptions: { project: true } } },
+    ];
+  JS
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, chdir: root)
+  unless status&.exitstatus == 1 && output.include?("config/frontend_aliases.mts") &&
+         output.include?("TS-07")
+    failures += 1
+    warn "eslint_canary: check_config config dir: #{status&.exitstatus}: #{output.lines.last}"
+  end
+end
+
+# The sort is proven deterministically by discovery.test.ts with an injected
+# unordered reader; this case proves the integration: the first reported path
+# is the byte-order first engine. On a host whose readdir already returns
+# sorted names this case cannot fail on a removed sort, which is why the unit
+# test, not the filesystem, owns the proof (#1164, #2041).
+Dir.mktmpdir("rafelo-eslint-order-") do |dir|
+  %w[mmm zzz aaa kkk bbb qqq ddd yyy ccc xxx nnn ppp].each do |name|
+    pages = File.join(dir, "engines", name, "app", "frontend", "pages")
+    FileUtils.mkdir_p(pages)
+    File.write(File.join(pages, "x.tsx"), "export const x = 1;\n")
+  end
+  File.write(File.join(dir, "eslint.config.mjs"), <<~JS)
+    export default [
+      { files: ["**/*.{ts,tsx}"], rules: {} },
+      { files: ["engines/**/*.tsx"], languageOptions: { parserOptions: { project: true } } },
+    ];
+  JS
+  expected = Dir.children(File.join(dir, "engines")).sort.first
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, chdir: root)
+  unless status&.exitstatus == 1 &&
+         output.include?("engines/#{expected}/app/frontend/pages/x.tsx") &&
+         output.include?("parserOptions.project")
+    failures += 1
+    warn "eslint_canary: check_config byte order: expected=#{expected} " \
+         "exit=#{status&.exitstatus}: #{output.lines.last}"
+  end
+end
+
+Dir.mktmpdir("rafelo-eslint-empty-") do |dir|
+  checks += 1
+  output, status = Open3.capture2e(node, File.join(root, "script", "ci", "eslint", "check_config.mjs"),
+                                   "--root", dir, chdir: root)
+  next if status.exitstatus == 1 && output.include?("checked 0")
+
+  failures += 1
+  warn "eslint_canary: check_config empty root exited #{status.exitstatus}, expected 1 with checked 0: #{output.lines.last}"
+end
+
+if checks.zero?
+  warn "eslint_canary: checked 0 cases"
+  exit 1
+end
+if failures.positive?
+  warn "eslint_canary: checked #{checks} cases; failures=#{failures}"
+  exit 1
+end
+
+warn "eslint_canary: checked #{checks} cases; failures=0"
