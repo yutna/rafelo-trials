@@ -201,13 +201,15 @@ RSpec.describe Rafelo::Core::Modules do
     outer_engine = Struct.new(:railtie_namespace).new(rafelo_trials)
     inner_engine = Struct.new(:railtie_namespace).new(billing)
 
+    # Use a key no real module claims: reset! restores the boot entries,
+    # including any product module named billing.
     described_class.register(key: :rafelo_trials, engine: outer_engine)
-    inner = described_class.register(key: :billing, engine: inner_engine, path: "/billing")
+    inner = described_class.register(key: :gating_billing, engine: inner_engine, path: "/gating_billing")
     expect(described_class.for_controller(controller)).to eq(inner)
 
     described_class.reset!
-    described_class.register(key: :billing, engine: inner_engine, path: "/billing")
-    inner = described_class.fetch(:billing)
+    described_class.register(key: :gating_billing, engine: inner_engine, path: "/gating_billing")
+    inner = described_class.fetch(:gating_billing)
     described_class.register(key: :rafelo_trials, engine: outer_engine)
     expect(described_class.for_controller(controller)).to eq(inner)
   end
