@@ -1,3 +1,4 @@
+export { Badge } from "./badge";
 export { Button } from "./button";
 export { ComboBox } from "./combobox";
 export { ConfirmDialog } from "./confirm_dialog";
