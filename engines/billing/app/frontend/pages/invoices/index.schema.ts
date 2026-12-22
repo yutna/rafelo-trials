@@ -9,6 +9,7 @@ export const pageSchema = definePage({
         id: z.string(),
         number: z.string(),
         customerName: z.string(),
+        customerEmail: z.string(),
         status: z.string(),
         total: moneySchema,
         issuedOn: z.string(),
@@ -16,6 +17,7 @@ export const pageSchema = definePage({
       }),
     ),
     indexHref: hrefSchema,
+    newHref: hrefSchema.nullable(),
   }),
   meta: z.object({ formToken: z.string() }),
   query: z.object({
@@ -26,5 +28,5 @@ export const pageSchema = definePage({
     filters: z.record(z.string(), z.string()),
     cursor: z.string().nullable(),
   }),
-  can: ["invoice.delete"] as const,
+  can: ["invoice.create", "invoice.delete"] as const,
 });

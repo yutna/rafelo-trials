@@ -7,6 +7,12 @@ module RafeloTrials
         permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_READ)
       end
 
+      def new?
+        permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_CREATE)
+      end
+
+      def create? = new?
+
       def destroy?
         permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_DELETE)
       end

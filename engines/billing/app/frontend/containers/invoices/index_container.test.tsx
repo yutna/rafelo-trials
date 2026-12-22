@@ -15,6 +15,15 @@ const inertia = vi.hoisted(() => ({
 }));
 
 vi.mock("@inertiajs/react", () => ({
+  Link: ({
+    href,
+    children,
+    ...props
+  }: { href: string; children: React.ReactNode } & Record<string, unknown>) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
   router: { delete: inertia.delete, get: inertia.get },
   useForm: (data: { token: string }) => ({
     data,
@@ -31,6 +40,7 @@ const invoice = {
   id: "inv-1",
   number: "INV-1000",
   customerName: "Ada",
+  customerEmail: "ada@example.com",
   status: "draft",
   total: { minor: 125000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-01",
@@ -62,6 +72,7 @@ beforeEach(() => {
 });
 
 function container({
+  canCreate = false,
   canDelete = false,
   formToken = "token-1",
   errors = {} as Record<string, string>,
@@ -71,8 +82,13 @@ function container({
       <InvoicesIndexContainer
         items={[invoice]}
         indexHref="/en/billing/invoices"
+        newHref="/en/billing/invoices/new"
         pagination={null}
         can={{
+          "invoice.create": {
+            allowed: canCreate,
+            reason: canCreate ? null : "forbidden",
+          },
           "invoice.delete": {
             allowed: canDelete,
             reason: canDelete ? null : "forbidden",
@@ -86,6 +102,20 @@ function container({
 }
 
 describe("InvoicesIndexContainer", () => {
+  it("offers the new invoice link when the create capability allows it", async () => {
+    render(container({ canCreate: true }));
+
+    const link = await screen.findByTestId("billing.invoices.index.new.link");
+    expect(link).toHaveAttribute("href", "/en/billing/invoices/new");
+  });
+
+  it("hides the new invoice link when the create capability is denied", async () => {
+    render(container({ canCreate: false }));
+
+    await screen.findByTestId("billing.invoices.index.title");
+    expect(screen.queryByTestId("billing.invoices.index.new.link")).not.toBeInTheDocument();
+  });
+
   it("hides the delete control when the capability is not allowed", async () => {
     render(container());
 

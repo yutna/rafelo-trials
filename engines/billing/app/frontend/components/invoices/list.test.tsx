@@ -10,6 +10,7 @@ const invoice = {
   id: "inv-1",
   number: "INV-1000",
   customerName: "Ada",
+  customerEmail: "ada@example.com",
   status: "draft",
   total: { minor: 125000, currency: "THB", exponent: 2 },
   issuedOn: "2026-01-01",
@@ -105,6 +106,22 @@ describe("InvoicesList", () => {
     expect(
       screen.getByTestId("billing.invoices.index.table.cell.inv-1.issuedOn"),
     ).toHaveTextContent("2569");
+  });
+
+  it("shows the customer email beneath the name as muted plain text with its own test id", async () => {
+    renderList();
+
+    await screen.findByTestId("billing.invoices.index.table");
+    const customerCell = screen.getByTestId("billing.invoices.index.table.cell.inv-1.customerName");
+    const email = screen.getByTestId("billing.invoices.index.row.inv-1.customer_email");
+
+    expect(email).toHaveTextContent(/^ada@example\.com$/);
+    expect(email).toHaveClass("block", "text-muted-foreground");
+    expect(email.tagName).toBe("SPAN");
+    expect(email.closest("a")).toBeNull();
+    expect(customerCell.children[0]).toHaveTextContent("Ada");
+    expect(customerCell.children[1]).toBe(email);
+    expect(customerCell).not.toHaveTextContent("Email");
   });
 
   it("offers delete only when allowed and reports the chosen invoice", async () => {

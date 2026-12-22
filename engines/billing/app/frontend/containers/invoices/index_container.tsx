@@ -6,6 +6,7 @@ import { useDeleteInvoice } from "@billing/hooks/invoices/use_delete_invoice";
 import { useBillingTranslation } from "@billing/i18n";
 import { useUiState } from "@core/lib/use_ui_state";
 import { ConfirmDialog } from "@design_system/confirm_dialog";
+import { Link } from "@design_system/link";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
 
@@ -27,13 +28,22 @@ type PaginationData =
 type Props = {
   items: InvoiceListRow[];
   indexHref: Href;
+  newHref: Href | null;
   pagination: PaginationData | null;
   can: Record<string, { allowed: boolean; reason: string | null }>;
   meta: { formToken: string };
   errors: Record<string, string>;
 };
 
-export function InvoicesIndexContainer({ items, indexHref, pagination, can, meta, errors }: Props) {
+export function InvoicesIndexContainer({
+  items,
+  indexHref,
+  newHref,
+  pagination,
+  can,
+  meta,
+  errors,
+}: Props) {
   const t = useBillingTranslation();
   const canDelete = can["invoice.delete"]?.allowed === true;
   const [dialog, setDialog] = useUiState<{ pendingId: string }>({ pendingId: "" });
@@ -51,6 +61,15 @@ export function InvoicesIndexContainer({ items, indexHref, pagination, can, meta
         <h1 className="text-display font-semibold" data-testid="billing.invoices.index.title">
           {t("invoices.title")}
         </h1>
+        {can["invoice.create"]?.allowed && newHref ? (
+          <Link
+            testId="billing.invoices.index.new.link"
+            href={newHref}
+            className="rounded-card bg-primary px-4 py-2 text-white"
+          >
+            <span data-testid="billing.invoices.index.new">{t("invoices.new")}</span>
+          </Link>
+        ) : null}
       </div>
       {errors.base ? (
         <p

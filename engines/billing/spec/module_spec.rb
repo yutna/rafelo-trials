@@ -16,16 +16,20 @@ RSpec.describe "Billing module" do
     expect(I18n.t("billing.nav.title", locale: :th)).to eq("การเรียกเก็บเงิน")
   end
 
-  it "declares its permission prefix and the invoice read and delete permissions" do
+  it "declares its permission prefix and the invoice read, create, and delete permissions" do
     manifest = Rafelo::Core::PermissionManifest.load_file(
       engine.root.join("config/permissions.yml").to_s
     )
 
     expect(manifest.prefixes).to eq([ "billing" ])
-    expect(manifest.keys).to eq([ "billing:invoice:read", "billing:invoice:delete" ])
+    expect(manifest.keys).to eq(
+      [ "billing:invoice:read", "billing:invoice:create", "billing:invoice:delete" ]
+    )
   end
 
-  it "has routes for its invoices page" do
-    expect(engine.routes.routes.filter_map(&:name)).to include("invoices", "invoice", "root")
+  it "has routes for its invoices pages" do
+    expect(engine.routes.routes.filter_map(&:name)).to include(
+      "invoices", "new_invoice", "invoice", "root"
+    )
   end
 end
