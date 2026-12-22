@@ -1,0 +1,91 @@
+import type { DataTableColumn } from "@design_system/data_table.types";
+
+import { Badge } from "@design_system/badge";
+import { DataTable } from "@design_system/data_table";
+import { formatDate, formatMoney } from "@design_system/formatters";
+import { useLocale } from "@design_system/i18n_provider";
+
+type Item = {
+  id: string;
+  number: string;
+  customerName: string;
+  status: string;
+  total: { minor: number; currency: string; exponent: number };
+  issuedOn: string;
+};
+
+type Labels = {
+  number: string;
+  customer: string;
+  status: string;
+  total: string;
+  issuedOn: string;
+};
+
+function statusTone(status: string): "neutral" | "success" | "warning" {
+  if (status === "paid") return "success";
+  if (status === "issued") return "warning";
+  return "neutral";
+}
+
+export function InvoicesList({
+  items,
+  caption,
+  labels,
+  emptyLabel,
+}: {
+  items: Item[];
+  caption: string;
+  labels: Labels;
+  emptyLabel: string;
+}) {
+  const { locale, timeZone } = useLocale();
+  const columns: DataTableColumn<Item>[] = [
+    { accessorKey: "number", header: labels.number, enableSorting: false },
+    { accessorKey: "customerName", header: labels.customer, enableSorting: false },
+    {
+      accessorKey: "status",
+      header: labels.status,
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Badge
+          testId={`billing.invoices.index.status.${row.original.id}`}
+          tone={statusTone(row.original.status)}
+        >
+          {row.original.status}
+        </Badge>
+      ),
+    },
+    {
+      id: "total",
+      header: labels.total,
+      enableSorting: false,
+      accessorFn: (item) => item.total,
+      cell: ({ row }) =>
+        formatMoney(
+          row.original.total.minor,
+          row.original.total.currency,
+          row.original.total.exponent,
+          locale,
+        ),
+    },
+    {
+      accessorKey: "issuedOn",
+      header: labels.issuedOn,
+      enableSorting: false,
+      cell: ({ row }) => formatDate(row.original.issuedOn, locale, timeZone),
+    },
+  ];
+
+  return (
+    <DataTable
+      testId="billing.invoices.index.table"
+      caption={caption}
+      data={items}
+      columns={columns}
+      emptyLabel={emptyLabel}
+      sort={null}
+      onSortChange={() => undefined}
+    />
+  );
+}
