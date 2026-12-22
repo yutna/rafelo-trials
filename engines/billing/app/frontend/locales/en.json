@@ -12,6 +12,23 @@
     "empty": "No invoices yet.",
     "pagination": "Pagination",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "new": "New invoice",
+    "save": "Save",
+    "back": "Back to invoices",
+    "created": "Invoice {{number}} created.",
+    "total_hint": "Whole number of minor units (THB)",
+    "statuses": {
+      "open": "Open",
+      "paid": "Paid",
+      "cancelled": "Cancelled"
+    },
+    "form": {
+      "errors": {
+        "blank": "can't be blank",
+        "too_long": "is too long",
+        "invalid": "is not valid"
+      }
+    }
   }
 }

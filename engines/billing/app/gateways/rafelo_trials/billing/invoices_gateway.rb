@@ -14,6 +14,17 @@ module RafeloTrials
         InvoicesPage.new(items: items, total: total.to_i)
       end
 
+      def create(payload:, idempotency_key:)
+        response = client.post(
+          "invoices",
+          body: payload.to_json,
+          headers: { "Content-Type" => "application/json" },
+          idempotency_key: idempotency_key
+        )
+        body = parse(response.body)
+        invoice(body["data"] || body)
+      end
+
       private
 
       def parse(body)
