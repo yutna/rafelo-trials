@@ -14,6 +14,11 @@ module RafeloTrials
         InvoicesPage.new(items: items, total: total.to_i)
       end
 
+      def delete(id:, idempotency_key:)
+        client.delete("invoices/#{ERB::Util.url_encode(id.to_s)}", idempotency_key: idempotency_key)
+        nil
+      end
+
       private
 
       def parse(body)

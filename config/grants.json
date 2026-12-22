@@ -1,5 +1,6 @@
 {
   "grants": [
+    "billing:invoice:delete",
     "billing:invoice:read",
     "drift:invoice:create",
     "drift:invoice:read",

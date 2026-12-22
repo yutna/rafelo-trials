@@ -6,6 +6,10 @@ module RafeloTrials
       def index?
         permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_READ)
       end
+
+      def destroy?
+        permissions.allows?(RafeloTrials::Billing::Permissions::INVOICE_DELETE)
+      end
     end
   end
 end
