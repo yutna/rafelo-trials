@@ -1,3 +1,4 @@
+import { Button } from "@design_system/button";
 import { EmptyState } from "@design_system/empty_state";
 import { formatDate, formatMoney } from "@design_system/formatters";
 import { useLocale } from "@design_system/i18n_provider";
@@ -10,16 +11,22 @@ type Labels = {
   status: string;
   total: string;
   issuedOn: string;
+  actions: string;
+  delete: string;
 };
 
 export function InvoicesList({
   items,
   emptyLabel,
   labels,
+  canDelete,
+  onDelete,
 }: {
   items: InvoiceListRow[];
   emptyLabel: string;
   labels: Labels;
+  canDelete: boolean;
+  onDelete?: (invoice: InvoiceListRow) => void;
 }) {
   const { locale } = useLocale();
 
@@ -62,11 +69,20 @@ export function InvoicesList({
             </th>
             <th
               scope="col"
-              className="py-2 font-medium"
+              className="py-2 pr-4 font-medium"
               data-testid="billing.invoices.index.column.issued_on"
             >
               {labels.issuedOn}
             </th>
+            {canDelete ? (
+              <th
+                scope="col"
+                className="py-2 font-medium"
+                data-testid="billing.invoices.index.column.actions"
+              >
+                {labels.actions}
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -106,11 +122,22 @@ export function InvoicesList({
                 )}
               </td>
               <td
-                className="py-2"
+                className="py-2 pr-4"
                 data-testid={`billing.invoices.index.row.${invoice.id}.issued_on`}
               >
                 {formatDate(invoice.issuedOn, locale)}
               </td>
+              {canDelete ? (
+                <td className="py-2">
+                  <Button
+                    testId={`billing.invoices.index.row.${invoice.id}.delete`}
+                    variant="danger"
+                    onPress={() => onDelete?.(invoice)}
+                  >
+                    {labels.delete}
+                  </Button>
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>
