@@ -9,9 +9,11 @@ lives in `engines/billing/config/locales` (CT-08).
 - Kind: product module. It owns its registry entry in
   `engines/billing/config/module.rb`, its routes, permissions, and pages.
 - Pages: `billing/invoices/index` at `/<locale>/billing/invoices` (the module
-  root) lists invoice number, customer name, status, total, and issue date
-  from the `api` upstream `GET /invoices`, paginated. Each row offers a delete
-  control with a confirmation dialog when the viewer may delete invoices.
+  root) lists invoice number, customer name and email, status, total, and issue
+  date from the `api` upstream `GET /invoices`, paginated. The email is the flat
+  `customer_email` the `GET /invoices` list response carries for every invoice.
+  Each row offers a delete control with a confirmation dialog when the viewer
+  may delete invoices.
 - Permissions: `engines/billing/config/permissions.yml` declares
   `billing:invoice:read` and `billing:invoice:delete`; `InvoicePolicy#index?`
   requires read and `#destroy?` requires delete. The Billing navigation entry
