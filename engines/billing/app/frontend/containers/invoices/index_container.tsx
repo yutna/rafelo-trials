@@ -6,6 +6,7 @@ import { useBillingTranslation } from "@billing/i18n";
 import { useUiState } from "@core/lib/use_ui_state";
 import { ConfirmDialog } from "@design_system/confirm_dialog";
 import { focusFirstError } from "@design_system/focus_first_error";
+import { Link } from "@design_system/link";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
 import { useEffect } from "react";
@@ -28,13 +29,22 @@ type PaginationData =
 type Props = {
   items: InvoiceListRow[];
   indexHref: Href;
+  newInvoiceHref: Href;
   pagination: PaginationData | null;
   can: Record<string, { allowed: boolean; reason: string | null }>;
   meta: { formToken: string };
   errors: Record<string, string>;
 };
 
-export function InvoicesIndexContainer({ items, indexHref, pagination, can, meta, errors }: Props) {
+export function InvoicesIndexContainer({
+  items,
+  indexHref,
+  newInvoiceHref,
+  pagination,
+  can,
+  meta,
+  errors,
+}: Props) {
   const t = useBillingTranslation();
   const [state, setState] = useUiState<{ pendingId: string | null; processing: boolean }>({
     pendingId: null,
@@ -72,6 +82,15 @@ export function InvoicesIndexContainer({ items, indexHref, pagination, can, meta
         <h1 className="text-display font-semibold" data-testid="billing.invoices.index.title">
           {t("invoices.title")}
         </h1>
+        {can["invoice.create"]?.allowed ? (
+          <Link
+            testId="billing.invoices.index.new.link"
+            href={newInvoiceHref}
+            className="rounded-card bg-primary px-4 py-2 text-white"
+          >
+            <span data-testid="billing.invoices.index.new">{t("invoices.new")}</span>
+          </Link>
+        ) : null}
       </div>
       {errors.base ? (
         <p

@@ -19,3 +19,12 @@ en:
       pagination: "Pagination"
       previous: "Previous"
       next: "Next"
+      new: "New invoice"
+      create: "Create invoice"
+      back: "Back"
+      created: "Invoice %{number} created."
+      total_hint: "Enter the amount in THB, for example 1250.00."
+      statuses:
+        open: "Open"
+        paid: "Paid"
+        cancelled: "Cancelled"

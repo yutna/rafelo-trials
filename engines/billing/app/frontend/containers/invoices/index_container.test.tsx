@@ -10,6 +10,11 @@ const inertia = vi.hoisted(() => ({
 
 vi.mock("@inertiajs/react", () => ({
   router: { delete: inertia.delete, get: inertia.get },
+  Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock("@billing/i18n", () => ({
@@ -31,14 +36,24 @@ const invoice = {
 };
 
 function container(
-  options: { canDelete?: boolean; formToken?: string; errors?: Record<string, string> } = {},
+  options: {
+    canCreate?: boolean;
+    canDelete?: boolean;
+    formToken?: string;
+    errors?: Record<string, string>;
+  } = {},
 ) {
   return (
     <InvoicesIndexContainer
       items={[invoice]}
       indexHref="/en/billing/invoices"
+      newInvoiceHref="/en/billing/invoices/new"
       pagination={null}
       can={{
+        "invoice.create": {
+          allowed: options.canCreate ?? false,
+          reason: options.canCreate ? null : "forbidden",
+        },
         "invoice.delete": {
           allowed: options.canDelete ?? true,
           reason: options.canDelete === false ? "forbidden" : null,
@@ -54,6 +69,17 @@ describe("InvoicesIndexContainer", () => {
   beforeEach(() => {
     inertia.delete.mockClear();
     inertia.get.mockClear();
+  });
+
+  it("shows the new-invoice link only when the create capability allows it", () => {
+    const view = render(container({ canCreate: false }));
+    expect(screen.queryByTestId("billing.invoices.index.new.link")).not.toBeInTheDocument();
+
+    view.rerender(container({ canCreate: true }));
+    expect(screen.getByTestId("billing.invoices.index.new.link")).toHaveAttribute(
+      "href",
+      "/en/billing/invoices/new",
+    );
   });
 
   it("asks for confirmation before deleting and keeps the delete call on cancel", async () => {
