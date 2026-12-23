@@ -17,14 +17,18 @@ RSpec.describe "Billing module", type: :request do
     expect(entry.root_route?).to be(true)
   end
 
-  it "declares the invoice read and create permissions in its manifest" do
+  it "declares the invoice permissions in its manifest" do
     manifest = Rafelo::Core::PermissionManifest.load_file(
       Rails.root.join("engines/billing/config/permissions.yml").to_s,
       display_path: "engines/billing/config/permissions.yml"
     )
 
     expect(manifest.prefixes).to eq([ "billing" ])
-    expect(manifest.keys).to eq([ "billing:invoice:read", "billing:invoice:create" ])
+    expect(manifest.keys).to eq([
+      "billing:invoice:read",
+      "billing:invoice:create",
+      "billing:invoice:delete"
+    ])
   end
 
   it "has its navigation label in every configured locale" do

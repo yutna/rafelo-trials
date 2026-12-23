@@ -26,6 +26,13 @@ module RafeloTrials
         invoice(body["data"] || body)
       end
 
+      def delete(id:, idempotency_key:)
+        client.delete(
+          "invoices/#{ERB::Util.url_encode(id.to_s)}",
+          idempotency_key: idempotency_key
+        )
+      end
+
       private
 
       def invoice(row)

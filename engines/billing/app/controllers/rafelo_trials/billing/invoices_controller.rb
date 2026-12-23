@@ -4,7 +4,7 @@ module RafeloTrials
   module Billing
     class InvoicesController < Rafelo::Core::BaseController
       layout "application"
-      throttle to: 30, within: 1.minute, only: %i[create], name: "billing/write"
+      throttle to: 30, within: 1.minute, only: %i[create destroy], name: "billing/write"
 
       def index
         authorize :invoice, :index?, policy_class: InvoicePolicy
@@ -42,6 +42,32 @@ module RafeloTrials
             page_context.urls.route(:billing, :invoices),
             notice: t("billing.invoices.created", number: invoice.number)
           )
+        end
+      rescue Rafelo::Core::ValidationFailed => error
+        redirect_after_write(back, errors: form.translate(error.field_codes))
+      rescue Rafelo::Core::ApplicationError => error
+        raise unless error.code == "resource.conflict"
+
+        redirect_after_write(back, errors: { "base" => I18n.t("core.errors.fields.conflict") })
+      end
+
+      def destroy
+        authorize :invoice, :destroy?, policy_class: InvoicePolicy
+        form = InvoiceDeleteForm.new(params.permit(:id, :token))
+        back = page_context.urls.route(:billing, :invoices)
+        return redirect_after_write(back, errors: form.error_messages) if form.invalid?
+
+        Rafelo::Core::IdempotencyClaim.call(
+          self,
+          token: form.token,
+          payload: form.payload,
+          back: back,
+          session_id: Rafelo::Core::Current.session&.id,
+          viewer_id: Rafelo::Core::Current.viewer&.id
+        ) do |idempotency_key|
+          gateway(InvoicesGateway).delete(id: params[:id].to_s, idempotency_key: idempotency_key)
+          request.env["rafelo.audit.upstream_id"] = params[:id].to_s
+          redirect_after_write(back, notice: t("billing.invoices.deleted"))
         end
       rescue Rafelo::Core::ValidationFailed => error
         redirect_after_write(back, errors: form.translate(error.field_codes))

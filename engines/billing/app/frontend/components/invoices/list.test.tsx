@@ -1,7 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { I18nProvider } from "@design_system/i18n_provider";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
 import { InvoicesList } from "./list";
 
@@ -11,6 +12,8 @@ const labels = {
   status: "Status",
   total: "Total",
   issuedOn: "Issue date",
+  actions: "Actions",
+  delete: "Delete",
 };
 
 const invoice = {
@@ -20,12 +23,23 @@ const invoice = {
   status: "open",
   total: { minor: 125000, currency: "THB", exponent: 2 },
   issuedOn: "2026-11-12",
+  deleteHref: "/en/billing/invoices/invoice-1",
 };
 
-function renderList(locale: "en" | "th", items = [invoice]) {
+function renderList(
+  locale: "en" | "th",
+  items = [invoice],
+  options: { canDelete?: boolean; onDelete?: (item: typeof invoice) => void } = {},
+) {
   return render(
     <I18nProvider locale={locale} timeZone={locale === "th" ? "Asia/Bangkok" : "UTC"}>
-      <InvoicesList items={items} emptyLabel="No invoices yet." labels={labels} />
+      <InvoicesList
+        items={items}
+        emptyLabel="No invoices yet."
+        labels={labels}
+        canDelete={options.canDelete ?? true}
+        onDelete={options.onDelete}
+      />
     </I18nProvider>,
   );
 }
@@ -78,5 +92,27 @@ describe("InvoicesList", () => {
       "No invoices yet.",
     );
     expect(screen.queryByTestId("billing.invoices.index.list")).not.toBeInTheDocument();
+  });
+
+  it("shows a delete control in each row only when deletion is allowed", async () => {
+    const onDelete = vi.fn();
+
+    renderList("en", [invoice], { canDelete: true, onDelete });
+
+    expect(screen.getByTestId("billing.invoices.index.column.actions")).toHaveTextContent(
+      "Actions",
+    );
+    await userEvent.click(screen.getByTestId("billing.invoices.index.row.invoice-1.delete"));
+
+    expect(onDelete).toHaveBeenCalledWith(invoice);
+  });
+
+  it("hides the delete control from a viewer who may not delete invoices", () => {
+    renderList("en", [invoice], { canDelete: false });
+
+    expect(
+      screen.queryByTestId("billing.invoices.index.row.invoice-1.delete"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("billing.invoices.index.column.actions")).not.toBeInTheDocument();
   });
 });
