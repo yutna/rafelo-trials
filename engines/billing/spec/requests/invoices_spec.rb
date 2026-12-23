@@ -83,6 +83,7 @@ RSpec.describe "Billing invoices", type: :request do
       "id" => "invoice-1",
       "number" => "INV-1001",
       "customerName" => "Ada",
+      "customerEmail" => "ada@example.com",
       "status" => "open",
       "total" => { "minor" => 125_000, "currency" => "THB", "exponent" => 2 },
       "issuedOn" => "2026-11-12",
@@ -117,6 +118,7 @@ RSpec.describe "Billing invoices", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response).to match_page_schema("billing/invoices/index")
+    expect(page_props.dig("data", "items", 0, "customerEmail")).to eq("ada@example.com")
     expect(page_props.dig("data", "items", 0, "issuedOn")).to eq("2026-11-12")
     expect(page_props.dig("app", "locale")).to eq("th")
   end

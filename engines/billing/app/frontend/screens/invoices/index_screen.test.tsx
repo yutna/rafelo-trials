@@ -21,11 +21,8 @@ async function renderEmptyScreen(locale: "en" | "th") {
         indexHref={`/${locale}/billing/invoices`}
         newInvoiceHref={`/${locale}/billing/invoices/new`}
         pagination={null}
-        can={{
-          "invoice.create": { allowed: false, reason: "forbidden" },
-          "invoice.delete": { allowed: false, reason: "forbidden" },
-        }}
-        meta={{ formToken: "token" }}
+        can={{}}
+        meta={{ formToken: "token-1" }}
         errors={{}}
       />
     </I18nProvider>,

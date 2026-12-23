@@ -9,14 +9,15 @@ user-facing copy lives in `engines/billing/config/locales` (CT-08).
 - Kind: product module. It owns its registry entry in
   `engines/billing/config/module.rb`, its routes, permissions, and pages.
 - Pages: `billing/invoices/index` at `/<locale>/billing/invoices` (the module
-  root) lists invoice number, customer name, status, total, and issue date
-  from the `api` upstream `GET /invoices`, paginated. It offers a new-invoice
-  link only when the viewer may create, and each row offers a delete control
-  with a confirmation dialog when the viewer may delete invoices.
-  `billing/invoices/new` at `/<locale>/billing/invoices/new` renders customer
-  name, status (`open`, `paid`, or `cancelled`), and total (THB major units);
-  `POST /<locale>/billing/invoices` validates and creates through
-  `POST /invoices`, redirecting `303` to the invoice list.
+  root) lists invoice number, customer name and email, status, total, and issue
+  date from the `api` upstream `GET /invoices`, paginated. The email is the flat
+  `customer_email` the `GET /invoices` list response carries for every invoice.
+  It offers a new-invoice link only when the viewer may create, and each row
+  offers a delete control with a confirmation dialog when the viewer may
+  delete invoices. `billing/invoices/new` at `/<locale>/billing/invoices/new`
+  renders customer name, status (`open`, `paid`, or `cancelled`), and total
+  (THB major units); `POST /<locale>/billing/invoices` validates and creates
+  through `POST /invoices`, redirecting `303` to the invoice list.
 - Permissions: `engines/billing/config/permissions.yml` declares
   `billing:invoice:read`, `billing:invoice:create`, and
   `billing:invoice:delete`; `InvoicePolicy#index?` requires read, `#new?` and
