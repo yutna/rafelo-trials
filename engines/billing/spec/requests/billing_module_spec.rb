@@ -24,7 +24,7 @@ RSpec.describe "Billing module", type: :request do
     )
 
     expect(manifest.prefixes).to eq([ "billing" ])
-    expect(manifest.keys).to eq([ "billing:invoice:read" ])
+    expect(manifest.keys).to eq([ "billing:invoice:read", "billing:invoice:delete" ])
   end
 
   it "has its navigation label in every configured locale" do
