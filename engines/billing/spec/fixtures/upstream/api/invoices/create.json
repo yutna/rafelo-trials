@@ -1,0 +1,14 @@
+{
+  "data": {
+    "id": "invoice-126",
+    "number": "INV-1126",
+    "customer": {
+      "id": "8",
+      "name": "Katherine"
+    },
+    "status": "open",
+    "total_minor": 125000,
+    "currency": "THB",
+    "issued_on": "2026-12-23"
+  }
+}
