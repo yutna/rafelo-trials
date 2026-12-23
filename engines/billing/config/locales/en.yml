@@ -2,3 +2,14 @@ en:
   billing:
     nav:
       title: "Billing"
+    invoices:
+      title: "Invoices"
+      number: "Invoice number"
+      customer: "Customer"
+      status: "Status"
+      total: "Total"
+      issued_on: "Issue date"
+      empty: "No invoices yet."
+      pagination: "Pagination"
+      previous: "Previous"
+      next: "Next"
