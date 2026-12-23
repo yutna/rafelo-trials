@@ -3,6 +3,7 @@ import type { Href } from "@design_system/safe_url";
 
 import { InvoicesList } from "@billing/components/invoices/list";
 import { useBillingTranslation } from "@billing/i18n";
+import { Link } from "@design_system/link";
 import { Pagination } from "@design_system/pagination";
 import { router } from "@inertiajs/react";
 
@@ -24,10 +25,18 @@ type PaginationData =
 type Props = {
   items: InvoiceListRow[];
   indexHref: Href;
+  newInvoiceHref: Href;
   pagination: PaginationData | null;
+  can: Record<string, { allowed: boolean; reason: string | null }>;
 };
 
-export function InvoicesIndexContainer({ items, indexHref, pagination }: Props) {
+export function InvoicesIndexContainer({
+  items,
+  indexHref,
+  newInvoiceHref,
+  pagination,
+  can,
+}: Props) {
   const t = useBillingTranslation();
   return (
     <section className="mx-auto max-w-5xl px-6 py-16">
@@ -35,6 +44,15 @@ export function InvoicesIndexContainer({ items, indexHref, pagination }: Props) 
         <h1 className="text-display font-semibold" data-testid="billing.invoices.index.title">
           {t("invoices.title")}
         </h1>
+        {can["invoice.create"]?.allowed ? (
+          <Link
+            testId="billing.invoices.index.new.link"
+            href={newInvoiceHref}
+            className="rounded-card bg-primary px-4 py-2 text-white"
+          >
+            <span data-testid="billing.invoices.index.new">{t("invoices.new")}</span>
+          </Link>
+        ) : null}
       </div>
       <InvoicesList
         items={items}

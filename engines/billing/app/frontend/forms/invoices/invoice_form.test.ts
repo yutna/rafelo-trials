@@ -16,10 +16,7 @@ describe("InvoiceForm", () => {
   });
 
   it("reports blank and invalid fields without throwing", () => {
-    const form = InvoiceForm.fromPlain(
-      { customerName: "", status: "draft", total: "1.234" },
-      THB,
-    );
+    const form = InvoiceForm.fromPlain({ customerName: "", status: "draft", total: "1.234" }, THB);
 
     expect(form.issues()).toEqual([
       { field: "customerName", code: "blank" },
@@ -32,7 +29,9 @@ describe("InvoiceForm", () => {
   it("reports a long customer name and blank fields", () => {
     const longName = "a".repeat(81);
 
-    expect(InvoiceForm.fromPlain({ customerName: longName, status: "", total: "" }, THB).issues()).toEqual([
+    expect(
+      InvoiceForm.fromPlain({ customerName: longName, status: "", total: "" }, THB).issues(),
+    ).toEqual([
       { field: "customerName", code: "too_long" },
       { field: "status", code: "blank" },
       { field: "total", code: "blank" },
@@ -50,8 +49,10 @@ describe("InvoiceForm", () => {
       InvoiceForm.fromPlain({ customerName: "Ada", status: "open", total: "1250.5" }, jpy).issues(),
     ).toEqual([{ field: "total", code: "invalid" }]);
     expect(
-      InvoiceForm.fromPlain({ customerName: "Ada", status: "open", total: "1250.123" }, kwd)
-        .issues(),
+      InvoiceForm.fromPlain(
+        { customerName: "Ada", status: "open", total: "1250.123" },
+        kwd,
+      ).issues(),
     ).toEqual([]);
   });
 });

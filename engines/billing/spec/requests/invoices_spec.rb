@@ -92,11 +92,11 @@ RSpec.describe "Billing invoices", type: :request do
   it "offers the new-invoice link only when the viewer may create invoices" do
     stub_invoices
 
-    get "/en/billing/invoices", headers: read_headers
+    get "/en/billing/invoices?per_page=#{max_per_page}", headers: read_headers
     expect(page_props.dig("can", "invoice.create", "allowed")).to be(false)
     expect(page_props.dig("data", "newInvoiceHref")).to eq("/en/billing/invoices/new")
 
-    get "/en/billing/invoices", headers: write_headers
+    get "/en/billing/invoices?per_page=#{max_per_page}", headers: write_headers
     expect(page_props.dig("can", "invoice.create", "allowed")).to be(true)
   end
 

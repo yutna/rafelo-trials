@@ -3,6 +3,9 @@
 module RafeloTrials
   module Billing
     class InvoicesIndexProps < Rafelo::Core::PageProps
+      policy_class RafeloTrials::Billing::InvoicePolicy
+      capability RafeloTrials::Billing::Permissions::INVOICE_CREATE, :create?
+
       def initialize(context:, page:, query:)
         super(context: context)
         @page = page
@@ -13,7 +16,8 @@ module RafeloTrials
         {
           data: {
             items: @page.items.map { |invoice| row(invoice) },
-            indexHref: context.urls.route(:billing, :invoices)
+            indexHref: context.urls.route(:billing, :invoices),
+            newInvoiceHref: context.urls.route(:billing, :new_invoice)
           },
           meta: {},
           query: {},
@@ -24,7 +28,7 @@ module RafeloTrials
             total: @page.total,
             pageCount: @page.total.zero? ? 0 : (@page.total.to_f / @query.per_page).ceil
           },
-          can: {}
+          can: capabilities(RafeloTrials::Billing::Permissions::INVOICE_CREATE)
         }
       end
 

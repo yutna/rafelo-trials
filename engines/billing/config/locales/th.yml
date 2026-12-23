@@ -13,3 +13,12 @@ th:
       pagination: "การแบ่งหน้า"
       previous: "ก่อนหน้า"
       next: "ถัดไป"
+      new: "สร้างใบแจ้งหนี้"
+      create: "สร้างใบแจ้งหนี้"
+      back: "กลับ"
+      created: "สร้างใบแจ้งหนี้ %{number} แล้ว"
+      total_hint: "กรอกจำนวนเงินเป็น THB เช่น 1250.00"
+      statuses:
+        open: "เปิด"
+        paid: "ชำระแล้ว"
+        cancelled: "ยกเลิก"
