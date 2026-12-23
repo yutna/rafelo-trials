@@ -20,6 +20,7 @@ const invoice = {
   id: "invoice-1",
   number: "INV-1001",
   customerName: "Ada Lovelace",
+  customerEmail: "ada@example.com",
   status: "open",
   total: { minor: 125000, currency: "THB", exponent: 2 },
   issuedOn: "2026-11-12",
@@ -114,5 +115,20 @@ describe("InvoicesList", () => {
       screen.queryByTestId("billing.invoices.index.row.invoice-1.delete"),
     ).not.toBeInTheDocument();
     expect(screen.queryByTestId("billing.invoices.index.column.actions")).not.toBeInTheDocument();
+  });
+
+  it("shows the customer email beneath the name as muted plain text with its own test id", () => {
+    renderList("en");
+
+    const customerCell = screen.getByTestId("billing.invoices.index.row.invoice-1.customer_name");
+    const email = screen.getByTestId("billing.invoices.index.row.invoice-1.customer_email");
+
+    expect(email).toHaveTextContent(/^ada@example\.com$/);
+    expect(email).toHaveClass("block", "text-muted-foreground");
+    expect(email.tagName).toBe("SPAN");
+    expect(email.closest("a")).toBeNull();
+    expect(customerCell.children[0]).toHaveTextContent("Ada Lovelace");
+    expect(customerCell.children[1]).toBe(email);
+    expect(customerCell).not.toHaveTextContent("Email");
   });
 });
